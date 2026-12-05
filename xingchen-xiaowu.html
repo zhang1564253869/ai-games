@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0e1d">
+<title>星尘小屋</title>
+<style>
+:root{color-scheme:dark;--ink:#f5f2ff;--muted:#c0bfd8;--gold:#ffe0a0;--line:#414161;--panel:#171a30;--accent:#d7c5ff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;padding:max(20px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));color:var(--ink);font:16px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background-color:#0c0e1d;background-image:radial-gradient(1px 1px at 16px 28px,#e8deff 85%,transparent),radial-gradient(1px 1px at 81px 47px,#afa7e4 85%,transparent),radial-gradient(1.5px 1.5px at 57px 85px,#ffe0a0bb 80%,transparent),radial-gradient(ellipse at 50% 0,#292447 0,transparent 62%);background-size:103px 111px,139px 151px,177px 167px,100% 680px;background-repeat:repeat,repeat,repeat,no-repeat}
+main{width:100%;max-width:480px;margin:auto;display:grid;gap:14px}
+h1,h2,p,dl,dd,blockquote{margin:0}
+h1{font-size:clamp(25px,7.6vw,36px);line-height:1.22;letter-spacing:.035em;text-wrap:balance}
+h2{font-size:19px;line-height:1.35}
+h1:focus,h2:focus,[tabindex="-1"]:focus{outline:none}
+button,textarea,summary{font:inherit}
+button{min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:13px;background:#252944;color:var(--ink);font-weight:650;cursor:pointer;touch-action:manipulation}
+button:enabled:active{transform:translateY(1px)}
+button:disabled{opacity:.48;cursor:default}
+button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.primary{background:#ddccff;border-color:#ddccff;color:#211837}
+.quiet{background:#14172a;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:clamp(15px,4.5vw,22px)}
+.stack,.actions,.choices{display:grid;gap:10px}
+.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.muted,small{color:var(--muted);font-size:14px}
+.home-title{text-align:center;padding:18px 0 4px;color:var(--gold)}
+.home-title::before{content:"";display:block;width:23px;height:23px;margin:0 auto 16px;background:var(--gold);clip-path:polygon(50% 0,63% 36%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 36%);filter:drop-shadow(0 0 6px #ffe0a0)}
+.story{white-space:pre-line;line-height:1.85}
+details summary{cursor:pointer;color:var(--muted);min-height:38px;padding:5px 0}
+details p{margin-top:7px}
+.trait-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 8px}
+.trait-grid button[aria-pressed="true"]{background:#dfceff;border-color:#dfceff;color:#211837}
+.day-head{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:14px}
+.day-head strong{color:var(--gold)}
+progress{appearance:none;display:block;width:100%;height:5px;border:0;border-radius:6px;overflow:hidden;background:#2b2c47}
+progress::-webkit-progress-bar{background:#2b2c47}
+progress::-webkit-progress-value{background:#e2cbff}
+progress::-moz-progress-bar{background:#e2cbff}
+.scene{margin:10px 0 16px;color:#eeecff}
+.choice,.chosen{display:grid;gap:4px;padding:12px 13px;text-align:left;line-height:1.55}
+.choice{font-weight:500}
+.chosen{background:#212540;border:1px solid #a792d9;border-radius:13px}
+.chosen strong,.effect{color:var(--gold);font-size:13px}
+.choice .aside,.chosen .aside{color:var(--muted);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;text-align:center}
+.stats>div{min-width:0;background:#0c0e20;border-radius:10px;padding:7px 3px}
+.stats dt{font-size:12px;color:var(--muted)}
+.stats dd{color:var(--tone);font-size:20px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.4}
+.meter{display:block;height:3px;margin:4px 4px 0;background:#343650;border-radius:3px;overflow:hidden}
+.meter::after{content:"";display:block;width:var(--fill);height:100%;background:var(--tone)}
+.tags{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;font-size:13px}
+.tag{border:1px solid #46446b;border-radius:999px;padding:2px 8px;background:#20223a;color:#e9dfff}
+.poster{display:grid;gap:16px;text-align:center;border-color:var(--accent);background:radial-gradient(ellipse at 50% 0,#343054,transparent 75%),#15172b;padding-top:22px}
+.poster h1{color:var(--accent)}
+.poster blockquote{font-size:clamp(16px,4.4vw,19px);line-height:1.8}
+.gallery{display:grid;gap:8px}
+.gallery article{border:1px solid var(--line);padding:11px 12px;border-radius:12px;background:#111426}
+.gallery article p{margin-top:5px}
+.gallery header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gallery .locked{color:var(--muted)}
+.hint h2{color:var(--gold)}
+.status:empty{display:none}
+dialog{width:calc(100% - 28px);max-width:390px;border:1px solid #666092;border-radius:20px;background:#191b32;color:var(--ink);padding:20px}
+dialog::backdrop{background:#070813d9}
+dialog form button{width:100%}
+.countdown{color:var(--gold);font-size:34px;font-variant-numeric:tabular-nums;line-height:1}
+textarea{width:100%;min-height:155px;resize:vertical;padding:9px;border:1px solid var(--line);border-radius:10px;background:#101326;color:var(--ink)}
+.copy-helper{position:fixed;left:0;top:0;width:1px;height:1px;min-height:0;padding:0;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<main id="game"></main>
+<dialog id="overlay" aria-labelledby="dialog-title"></dialog>
+<noscript>请启用 JavaScript 来开始星尘的屋顶旅程。</noscript>
+<script>
+"use strict";
+
+const OPENING = `“砰！”
+恭喜你，今晚流星雨的KPI没达标，直接砸中了一个活的。
+它自称“星尘”，因为看腻了天上千篇一律的恒星蹦迪，偷偷打包行李坠入了你们学校的天文社屋顶。
+别慌，它不吃人，只会把你的物理试卷折成纸飞机，或者把你的保温杯变成银河。
+离它被引力召回倒计时还有14天——
+作为它的地球临时监护人，请选择3个初始特质，准备好迎接这场鸡飞狗跳的宇宙级同居生活吧！`;
+
+const TRAITS = ["温柔","勇敢","好奇","安静","调皮","治愈","聪明","坚韧","浪漫","腹黑","天然","忧郁"];
+const TRAIT_BITS = Object.fromEntries(TRAITS.map((name,i) => [name,1 << i]));
+const traitNames = mask => TRAITS.filter(name => mask & TRAIT_BITS[name]);
+const LOVE_TRAITS = TRAIT_BITS["浪漫"] | TRAIT_BITS["温柔"];
+const ATTRS = [["星光","#ffe0a0"],["羁绊","#f9b8d0"],["勇气","#ffc19e"],["智慧","#a9d4ff"],["混沌","#d9b8ff"]];
+const freshStats = () => ATTRS.map(() => 10);
+
+const ENDINGS = [
+  {id:"blackout",name:"黑化·吞夜",quote:"“既然黑夜不肯放过月亮，那就让整座城市陪着一起熄灯。”",color:"#d6aeff",need:"混沌至少 45，羁绊低于 35。"},
+  {id:"lovers",name:"星之恋人",quote:"“银河写了十三行信，我最喜欢的那行，是你心跳的声音。”",color:"#ffc2de",need:"羁绊至少 50，并拥有浪漫或温柔特质。"},
+  {id:"constellation",name:"新星座诞生",quote:"“夜空不在乎多一颗星，但我知道，那是你的名字。”",color:"#ffe0a0",need:"星光至少 55。混沌与羁绊也会影响优先判定。"},
+  {id:"partners",name:"最佳搭档",quote:"“拯救世界有点累，不如先去小卖部买两根冰棍。”",color:"#b0ebda",need:"勇气至少 45，智慧至少 40。留意星光达到 55 时的优先判定。"},
+  {id:"sleep",name:"沉睡的星",quote:"“屋顶的第四十二盆多肉，今天开出了一朵星光色的花。”",color:"#c5c8ff",need:"星光低于 25。留意羁绊、混沌及搭档的优先条件。"},
+  {id:"sky",name:"回到天空",quote:"“它把整片星空留给了我，而我弄丢了我的宇宙。”",color:"#addbff",need:"智慧至少 50。把星光维持在 25 至 54，勇气维持在 45 以下。"},
+  {id:"family",name:"屋顶家人",quote:"“户口本落款：地球人，以及它的私有小星星。”",color:"#ffd0ac",need:"羁绊至少 40。从 40 至 49 入手，并留意更优先的属性条件。"},
+  {id:"idol",name:"人间偶像",quote:"“顶流巨星塌房日常：今天也在热搜第一位帮人类物理写作业。”",color:"#ffd1ee",need:"其余七个结局的条件均未触发。可将星光保持在 25 至 54、羁绊保持在 35 至 39、智慧保持在 40 以下。"}
+];
+
+function endingIndex([light,bond,courage,wisdom,chaos],traits){
+  if(chaos >= 45 && bond < 35) return 0;
+  if(bond >= 50 && (traits & LOVE_TRAITS)) return 1;
+  if(light >= 55) return 2;
+  if(courage >= 45 && wisdom >= 40) return 3;
+  if(light < 25) return 4;
+  if(wisdom >= 50) return 5;
+  if(bond >= 40) return 6;
+  return 7;
+}
+
+const option = (text,changes,flavor=null,gifts=[]) => ({
+  text,changes,flavor,gain:gifts.reduce((mask,name) => mask | TRAIT_BITS[name],0)
+});
+const card = (title,scene,a,b) => ({title,scene,choices:[a,b]});
+
+// 同组事件互为替换，各阶段抽取后再打乱顺序。
+const EARLY = [
+  [
+    card("深夜屋顶的物理危机","星尘试图用天文望远镜观测“织女星的八卦”，却不小心把学校的照明电网全短路了。",
+      option("帮它背锅，写检讨称是自己对宇宙爱得深沉。",[0,6,9,0,0],["勇敢","你把两个人的名字都写进了检讨的落款。"]),
+      option("没收望远镜，罚它抄写地球高中物理公式100遍。",[0,0,0,12,-5],["聪明","星尘抄到第九遍就开始推导第十遍。"])),
+    card("广播站的盲盒频率","广播站收到一封外星点歌信。播音员戴着耳机一脸茫然，星尘在器材柜里小声跟唱。",
+      option("拿起话筒，陪它把这首走调的歌唱完。",[0,6,9,0,0],["调皮","你顺手为器材柜里的合唱团报了幕。"]),
+      option("关掉麦克风，用收音机给星尘演示怎样对准频率。",[0,0,0,12,-5]))
+  ],
+  [
+    card("流星雨味的棉花糖","赶上夜市摆摊，星尘对一块五毛钱的粉色棉花糖产生了超越物理学的崇高敬意。",
+      option("掏空钱包买十串，让它体会人类糖精的腐蚀性快乐。",[12,0,0,0,0],["天然","它认真问你，那些云是不是也按斤卖。"],["治愈"]),
+      option("严肃科普色素与添加剂，带它去吃清心寡欲的沙拉。",[0,0,0,10,0],null,["坚韧"])),
+    card("舌尖上的小宇宙","星尘第一次吃跳跳糖，往嘴里塞了一张纸巾，想给这些小小的爆炸搭一座避难所。",
+      option("倒出一小撮，和它比赛谁能保持严肃。",[12,0,0,0,0],null,["治愈"]),
+      option("拿两杯水比较糖粒溶解的速度，顺便学会看配料表。",[0,0,0,10,0],["好奇","你们把第一口的爆炸声也画进了实验记录。"],["坚韧"]))
+  ],
+  [
+    card("暴雨天的小猫借宿","屋顶跑来一只湿漉漉的狸花猫，星尘警惕地把它当成了“企图入侵母星的地球霸主”。",
+      option("摸摸猫也揉揉星尘，今晚两个小可爱一起睡纸箱。",[0,11,0,0,0],["温柔","星尘偷偷把纸箱里最软的那块让给了猫。"],["温柔"]),
+      option("怂恿星尘用超能力和猫谈判，看看谁才是屋顶真正的老大。",[0,-4,0,0,13],null,["调皮"])),
+    card("风里来的小客人","一只鸽子被风吹进了楼梯间。星尘怀疑它是地球的快递员，因为脚边有一张揉皱的纸。",
+      option("给鸽子放碟水，陪星尘隔着一扇门慢慢等。",[0,11,0,0,0],["安静","你们默契地在隔两级台阶的地方坐下。"],["温柔"]),
+      option("拿揉皱的纸给星尘写任命书，请它当临时快递站站长。",[0,-4,0,0,13],null,["调皮"]))
+  ],
+  [
+    card("课桌底下的秘密纸条","上课时，星尘用星光在你的课桌上恶作剧，写了一行“旁边的两脚兽上课偷看我”。",
+      option("红着脸回信：“因为你比黑板好看。”",[9,0,0,0,0],["浪漫","你在句号旁边画了一颗比句号还小的星星。"],["浪漫"]),
+      option("无情用橡皮擦掉，并在纸条反面画了个红叉。",[-4,0,0,5,8],["腹黑","红叉下面还有一行小字，写着等它下课来领。"],["腹黑","坚韧"])),
+    card("便利贴上的匿名夸奖","课本上出现一张发光的便利贴，夸你今天的头发很有引力。落款是一颗画得像土豆的星星。",
+      option("把便利贴夹进课本最喜欢的那一页，回它一张月亮。",[9,0,0,0,0],null,["浪漫"]),
+      option("用折痕破译署名，再贴一张假署名等它露馅。",[-4,0,0,5,8],null,["腹黑","坚韧"]))
+  ],
+  [
+    card("社团招新海报","天文社需要一张招新海报。星尘自告奋勇，说可以把自己挂在海报正中间。",
+      option("让海报亮一晚，你去回答围过来的人。",[9,1,7,0,3],["勇敢","你把演讲稿收好，决定先说个屋顶笑话。"]),
+      option("请它画一排小星星，陪它把每颗都涂完。",[-3,8,0,0,0])),
+    card("操场边的科学展","展台的灯坏了。星尘把手举得像路灯，一边很有礼貌地询问自己什么时候下班。",
+      option("把它介绍成压轴展品，现场演示手动调光。",[9,1,7,0,3]),
+      option("给它戴上纸做的遮光帽，一起收拾展台。",[-3,8,0,0,0],["治愈","你往帽檐夹上一张写着‘辛苦了’的纸。"]))
+  ],
+  [
+    card("第一次坐公交","星尘坚持要把公交站名听全，说那是地球人唱给城市的地名歌。",
+      option("和它坐到终点站，再一起认路回来。",[1,0,15,0,5],["好奇","你们把一座名字好听的站加进了下次的清单。"]),
+      option("在熟悉的路口下车，教它怎么看站牌。",[-2,1,0,8,0])),
+    card("逆风的纸飞机","屋顶的风把纸飞机吹上了天线。星尘握着备用机，紧张得把机翼捏成了小波浪。",
+      option("陪它迎风重新投一次，看看这回能飞到哪。",[1,0,15,0,5],["坚韧","它把第一架的落点郑重画在了图上。"]),
+      option("坐下来修机翼，用三种折法比比看。",[-2,1,0,8,0]))
+  ]
+];
+
+const METEOR = card("流星雨之夜","第七夜，远处的云突然散开。星尘认出了几条拖尾，举手挥到一半，又悄悄握住屋顶的栏杆。",
+  option("牵紧星尘，给每一道尾光起一个只属于屋顶的名字。",[7,9,0,0,0],["浪漫","你把其中最短的一道叫作‘还想多待一会儿’。"]),
+  option("摊开星图，和它一起算算谁偏离了预报。",[-4,0,10,9,0],["聪明","星尘算完一遍，低声请你再帮它复核一次。"]));
+
+const MIDDLE = [
+  [
+    card("图书馆的失重区","图书馆的几本书离开了书架。星尘保证自己只碰了《如何让物体心情变好》那一本。",
+      option("和它记录每本书的重量，找出失重的原因。",[0,0,0,14,-3],["聪明","你拿最薄的那本做了对照。"]),
+      option("拉着它在半空传书，看看管理员抬头之前能传几轮。",[6,-3,5,0,12])),
+    card("天文馆的熄灯练习","闭馆前，投影机把星空卡在了正午。星尘试着补上几颗星，墙上的海豚也跟着飞了起来。",
+      option("请它收回光，和你一起研究控制面板。",[0,0,0,14,-3]),
+      option("借这几分钟做一场只有你们看得懂的海豚流星雨。",[6,-3,5,0,12],["好奇","星尘还想知道海豚绕馆一周要多久。"]))
+  ],
+  [
+    card("停电时的楼梯间","整栋楼突然停电。下面有人敲着栏杆问路，星尘的影子在墙上抖成了好多只手。",
+      option("让它贴着你亮起一盏小灯，一起下去领路。",[0,8,10,0,-4],["坚韧","你们一级一级数台阶，直到最慢的人也走过来。"]),
+      option("请它排一场影子戏，让每一层的铃声都像在打拍子。",[-5,-4,0,0,14],["腹黑","你先去把最容易被吓到的同学请到了前排。"])),
+    card("屋顶暖房的影子","风把暖房的门吹上了。里头还剩一盘新苗，墙上映着星尘的影子，像个闹脾气的巨人。",
+      option("和星尘顶着风扶住门，把苗一盆盆搬进走廊。",[0,8,10,0,-4]),
+      option("请影子当巨人守门，借它的嗓门给夜风念社规。",[-5,-4,0,0,14],["调皮","星尘把社规最后一条改成了‘巨人可以先吃夜宵’。"]))
+  ],
+  [
+    card("一封寄往月亮的明信片","星尘在邮筒前站了半天，问月亮有没有邮编。明信片上只写了今天的天气和你借给它的围巾。",
+      option("把地址写成月海，让它用一束光送出这封信。",[11,0,0,0,1]),
+      option("背面写下屋顶的地址，让它留一封寄给未来的自己。",[-2,10,0,0,0],["忧郁","你还记下了此刻屋顶吹的是什么方向的风。"])),
+    card("老放映机里的星海","社团仓库里有卷没人认领的旧胶片。星尘用光一照，幕布上露出十几年前的流星雨。",
+      option("请它把星光调亮，让走廊里的同学也看见。",[11,0,0,0,1]),
+      option("留一小段黑场，轮流说说自己还想记住什么。",[-2,10,0,0,0],["安静","等星尘想好第一句，你已经听完了一整段胶片声。"]))
+  ],
+  [
+    card("屋顶值日表","星尘把浇花排成了每隔十二分钟一次。第四盆多肉现在看起来比它更需要一张请假条。",
+      option("调暗它的光，陪它读完每盆植物的小纸牌。",[-5,5,0,8,-3],["治愈","你给最湿的那盆多肉腾出了吹风的位置。"]),
+      option("把多余的水收进玻璃瓶，和它去给楼下的窗户投彩虹。",[9,0,10,0,6])),
+    card("吱呀作响的风向标","天台的风向标响得像在发电报。星尘听了一会儿，认定它在催你们交作业。",
+      option("熄掉手边的强光，和它用手电照着给轴承上油。",[-5,5,0,8,-3]),
+      option("请它飞到标尖上，把听到的电报翻译成灯光。",[9,0,10,0,6],["天然","星尘的第一条译文是‘今晚食堂有布丁’。"]))
+  ],
+  [
+    card("给宇宙请个假","星尘说今天哪儿都不想去。说完，它认真拿出一张纸，要你替宇宙签字批准。",
+      option("签好请假条，陪它在屋檐下坐到风变凉。",[0,9,0,0,0],["忧郁","你把日期留了空，方便它想休息时再用。"]),
+      option("给请假条盖个发光的印章，顺手做一台星尘打卡钟。",[6,0,2,5,7])),
+    card("自动售货机的流星券","星尘拿一粒光向售货机买热牛奶。机器没动，倒是吐出一条很长的空白小票。",
+      option("买两杯热奶，把小票折成隔热的杯套。",[0,9,0,0,0],["温柔","你把杯套上那颗画歪的星留给了自己。"]),
+      option("研究退币口，再做一张会闪的通用代金券。",[6,0,2,5,7],["腹黑","你把使用条款写得和小票一样长。"]))
+  ]
+];
+
+const SUNSET = card("倒计时前的最后日落","离别前一天，夕阳把云层染成橘子汽水的颜色，星尘身上的光开始变得透明。",
+  option("紧紧拉住它的手看完整场日落，把影子踩在一起。",[0,9,6,0,0],null,["勇敢"]),
+  option("笑着拍拍它的头：“明天见，记得在天上给我留个VIP座位。”",[8,0,0,0,-2],["治愈","星尘掰着手指数了数，说那得给你留两张。"],["治愈"]));
+
+const LAST = [
+  card("天亮前的第一张合照","相机设成了十秒。星尘在镜头前换了三个位置，最后把你也拽进了画框。",
+    option("把自动闪光关掉，请它用自己的光照亮你们。",[8,8,0,0,0]),
+    option("放大这几天拍过的照片，和它追踪光变化的方向。",[0,0,4,10,0],["好奇","你在最后一张照片上看见了以前漏掉的一粒光。"])),
+  card("最后一页观测记录","观测本传到了最后一页。星尘把笔递给你，指尖上沾着一点墨，像一颗新长出来的小黑痣。",
+    option("把它的手和你的手一起印在纸上，写下屋顶的地址。",[8,8,0,0,0],["浪漫","你们在两个手印中间留了一条能画星轨的缝。"]),
+    option("填完最后一列数据，在读数旁写下你们各自的猜想。",[0,0,4,10,0]))
+];
+
+const randomItem = items => items[Math.floor(Math.random()*items.length)];
+function drawPhase(groups){
+  const cards = groups.map(randomItem);
+  for(let i=cards.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [cards[i],cards[j]] = [cards[j],cards[i]];
+  }
+  return cards;
+}
+const makeDeck = () => [...drawPhase(EARLY),METEOR,...drawPhase(MIDDLE),SUNSET,randomItem(LAST)];
+const applyChanges = (stats,changes) => stats.map((value,i) => Math.max(0,Math.min(100,value+changes[i])));
+
+const STORAGE_KEY = "stardust-house.gallery.v1";
+const journal = {rounds:0,unlocked:new Set()};
+let storageAvailable = true;
+try{
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+  if(Array.isArray(saved?.unlocked)){
+    const known = new Set(ENDINGS.map(ending => ending.id));
+    journal.unlocked = new Set(saved.unlocked.filter(id => known.has(id)));
+  }
+  journal.rounds = Math.max(journal.unlocked.size,Number.isSafeInteger(saved?.rounds) ? saved.rounds : 0);
+}catch{
+  storageAvailable = false;
+}
+function saveJournal(){
+  try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify({rounds:journal.rounds,unlocked:[...journal.unlocked]}));
+    storageAvailable = true;
+  }catch{
+    storageAvailable = false;
+  }
+}
+
+const game = document.getElementById("game");
+const overlay = document.getElementById("overlay");
+let screen = "", selected = 0, run = null, report = null, queuedDeck = null, adPending = false;
+
+function paint(page,html,reset=true){
+  screen = page;
+  game.innerHTML = html;
+  if(reset){
+    game.querySelector("h1")?.focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+}
+const button = (action,label,style="") => `<button type="button" data-action="${action}" class="${style}">${label}</button>`;
+const tagList = mask => traitNames(mask).map(name => `<span class="tag">${name}</span>`).join("");
+const storageNote = () => storageAvailable ? "" : '<p class="muted">此浏览器仅在当前页面保留图鉴进度。</p>';
+
+function showHome(reset=true){
+  paint("home",`
+    <h1 class="home-title" tabindex="-1">星尘小屋</h1>
+    <section class="panel"><p class="story">${OPENING}</p></section>
+    <div class="actions">
+      ${button("traits","选择初始特质","primary")}
+      ${button("gallery",`结局图鉴 · ${journal.unlocked.size} / ${ENDINGS.length}`)}
+      ${button("bgm",bgmOn() ? "背景音乐 · 开" : "背景音乐 · 关","quiet")}
+    </div>
+    <details class="panel muted">
+      <summary>玩法与广告说明</summary>
+      <p>选好 3 项初始特质后，每天做一次选择。旅途中还能获得新特质。第 14 天的选择完成后，五维属性和特质会共同决定星尘的结局。</p>
+      <p>做出选择后，可以主动看演示激励视频，让当天倒流一次。结局后也可以看视频领取下一局的提示。激励视频倒计时 3 秒，第 7 天后的演示插屏可立即关闭。</p>
+      <p>已接入 TapTap 官方激励视频广告：看完发放奖励，提前关闭不发奖；非 TapTap 环境自动回退为演示广告。</p>
+      ${storageNote()}
+    </details>`,reset);
+}
+
+function showTraits(){
+  selected = 0;
+  paint("traits",`
+    <section class="panel">
+      <h1 tabindex="-1">给星尘选 3 个特质</h1>
+      <div class="trait-grid">${TRAITS.map((name,i) =>
+        `<button type="button" data-action="trait" data-index="${i}" aria-pressed="false">${name}</button>`).join("")}</div>
+      <p id="selection-count" class="muted" role="status">已选 0 / 3</p>
+    </section>
+    <button type="button" data-action="start" class="primary" disabled>开始第 1 天</button>
+    ${button("home","返回主菜单","quiet")}`);
+}
+function toggleTrait(index){
+  selected ^= 1 << index;
+  const count = traitNames(selected).length;
+  game.querySelector("#selection-count").textContent = `已选 ${count} / 3`;
+  for(const control of game.querySelectorAll('[data-action="trait"]')){
+    const picked = Boolean(selected & (1 << Number(control.dataset.index)));
+    control.setAttribute("aria-pressed",String(picked));
+    control.disabled = count === 3 && !picked;
+  }
+  game.querySelector('[data-action="start"]').disabled = count !== 3;
+}
+function startRun(){
+  if(screen !== "traits" || traitNames(selected).length !== 3) return;
+  run = {deck:queuedDeck || makeDeck(),day:0,stats:freshStats(),initial:selected,traits:selected,before:null,picked:null,rewound:false};
+  queuedDeck = null;
+  showDay();
+}
+
+function statPanel(stats){
+  return `<dl class="stats">${ATTRS.map(([name,color],i) =>
+    `<div style="--tone:${color};--fill:${stats[i]}%"><dt>${name}</dt><dd>${stats[i]}<span class="meter" aria-hidden="true"></span></dd></div>`).join("")}</dl>`;
+}
+function choiceMarkup(choice,stats,traits,reveal=true){
+  const after = applyChanges(stats,choice.changes);
+  const effects = [];
+  for(let i=0;i<ATTRS.length;i++){
+    const amount = after[i]-stats[i];
+    if(amount) effects.push(`${ATTRS[i][0]} ${amount > 0 ? "+" : ""}${amount}`);
+  }
+  const gained = traitNames(choice.gain & ~traits);
+  if(gained.length) effects.push(`获得特质 ${gained.join("、")}`);
+  const flavor = choice.flavor && (traits & TRAIT_BITS[choice.flavor[0]]) ? choice.flavor[1] : "";
+  return `<span>${choice.text}</span>${flavor ? `<span class="aside">${flavor}</span>` : ""}${reveal ? `<span class="effect">${effects.join(" · ") || "属性保持原值"}</span>` : ""}`;
+}
+function showDay(reset=true){
+  const current = run.deck[run.day];
+  const day = run.day+1;
+  const before = run.before;
+  const decision = before ? `
+    <div class="chosen" id="decision" tabindex="-1">
+      <strong>当天的选择</strong>
+      ${choiceMarkup(current.choices[run.picked],before.stats,before.traits)}
+    </div>
+    <div class="actions">
+      ${button("next",day === run.deck.length ? "查看结局" : `进入第 ${day+1} 天`,"primary")}
+      ${run.rewound ? '<p class="muted">本局的时光倒流已使用。</p>' : button("rewind","时光倒流 · 看广告","quiet")}
+    </div>` : current.choices.map((choice,i) =>
+      `<button type="button" class="choice" data-action="choose" data-index="${i}">${choiceMarkup(choice,run.stats,run.traits,false)}</button>`).join("");
+  paint("day",`
+    <header class="stack">
+      <div class="day-head"><span>星尘小屋</span><strong>第 ${day} / ${run.deck.length} 天</strong></div>
+      <progress value="${day}" max="${run.deck.length}" aria-label="旅程进度"></progress>
+    </header>
+    <section class="panel">
+      <h1 tabindex="-1">${current.title}</h1>
+      <p class="scene">${current.scene}</p>
+      <div class="choices">${decision}</div>
+    </section>
+    <section class="panel stack" aria-label="星尘的状态">
+      ${statPanel(run.stats)}
+      <div class="tags">${tagList(run.traits)}</div>
+    </section>`,reset);
+  if(!reset) game.querySelector(before ? "#decision" : ".choice")?.focus({preventScroll:true});
+}
+function choose(index){
+  if(screen !== "day" || run.before) return;
+  const choice = run.deck[run.day].choices[index];
+  if(!choice) return;
+  run.before = {stats:run.stats,traits:run.traits};
+  run.picked = index;
+  run.stats = applyChanges(run.stats,choice.changes);
+  run.traits |= choice.gain;
+  showDay(false);
+}
+async function rewind(){
+  if(screen !== "day" || !run.before || run.rewound) return;
+  const current = run;
+  const before = current.before;
+  if(!await showRewardAd("时光倒流") || run !== current || current.before !== before) return;
+  current.stats = before.stats;
+  current.traits = before.traits;
+  current.before = null;
+  current.picked = null;
+  current.rewound = true;
+  showDay(false);
+}
+function nextDay(){
+  if(screen !== "day" || !run.before) return;
+  if(run.day === run.deck.length-1){
+    finishRun();
+    return;
+  }
+  const afterMeteor = run.deck[run.day] === METEOR;
+  run.day++;
+  run.before = null;
+  run.picked = null;
+  showDay();
+  if(afterMeteor) openDialog(`
+    <div class="stack">
+      <p class="muted">演示广告位</p>
+      <h2 id="dialog-title">流星雨散场</h2>
+      <form method="dialog"><button class="primary" autofocus>关闭，继续第 8 天</button></form>
+    </div>`);
+}
+
+function finishRun(){
+  const ending = ENDINGS[endingIndex(run.stats,run.traits)];
+  journal.rounds++;
+  journal.unlocked.add(ending.id);
+  saveJournal();
+  report = {ending,round:journal.rounds,stats:run.stats,initial:run.initial,traits:run.traits,hint:null};
+  run = null;
+  showEnding();
+}
+function showEnding(reset=true){
+  const {ending,round,stats,initial,traits,hint} = report;
+  const learned = traits & ~initial;
+  const complete = journal.unlocked.size === ENDINGS.length;
+  paint("ending",`
+    <article class="panel poster" style="--accent:${ending.color}" aria-label="结局分享卡">
+      <p class="muted">星尘小屋 · 第 ${round} 周目</p>
+      <h1 tabindex="-1">${ending.name}</h1>
+      <blockquote>${ending.quote}</blockquote>
+      ${statPanel(stats)}
+      <div class="tags"><span class="muted">初始特质</span>${tagList(initial)}</div>
+      ${learned ? `<div class="tags"><span class="muted">旅途特质</span>${tagList(learned)}</div>` : ""}
+    </article>
+    <div class="actions pair">
+      ${button("copy","复制分享文案")}
+      ${button("traits","再来一局","primary")}
+    </div>
+    <p id="share-status" class="muted status" role="status"></p>
+    ${complete ? '<p class="panel muted">结局图鉴已集齐 · 8 / 8</p>' : hint ? `
+      <aside class="panel stack hint">
+        <p class="muted">下一局最容易解锁</p>
+        <h2 id="hint-title" tabindex="-1">${hint.ending.name}</h2>
+        <p>${hint.ending.need}</p>
+        ${hint.advice ? `<p class="muted">${hint.advice}</p>` : ""}
+      </aside>` : button("hint","看广告得提示")}
+    ${button("home","返回主菜单","quiet")}`,reset);
+}
+function showGallery(){
+  paint("gallery",`
+    <section class="panel stack">
+      <h1 tabindex="-1">结局图鉴</h1>
+      <p class="muted">已解锁 ${journal.unlocked.size} / ${ENDINGS.length}</p>
+      <div class="gallery">${ENDINGS.map(ending => {
+        const unlocked = journal.unlocked.has(ending.id);
+        return `<article class="${unlocked ? "" : "locked"}"><header><strong>${ending.name}</strong><small>${unlocked ? "已解锁" : "未解锁"}</small></header>${unlocked ? `<p>${ending.quote}</p>` : ""}</article>`;
+      }).join("")}</div>
+      ${storageNote()}
+    </section>
+    ${button("home","返回主菜单","quiet")}`);
+}
+
+function bestHint(deck){
+  const counts = ENDINGS.map(() => [0,0]);
+  function visit(day,stats,traits){
+    if(day === deck.length){
+      counts[endingIndex(stats,traits)][0]++;
+      counts[endingIndex(stats,traits | LOVE_TRAITS)][1]++;
+      return;
+    }
+    for(const choice of deck[day].choices){
+      visit(day+1,applyChanges(stats,choice.changes),traits | choice.gain);
+    }
+  }
+  visit(0,freshStats(),0);
+  return ENDINGS.map((ending,i) => {
+    const [withoutLove,withLove] = counts[i];
+    let advice = "";
+    if(withLove > withoutLove) advice = "初始特质建议选上温柔或浪漫。";
+    if(withoutLove > withLove) advice = "初始特质建议从温柔、浪漫以外的选项中挑三项。";
+    return {ending,score:Math.max(withoutLove,withLove),advice};
+  }).filter(item => !journal.unlocked.has(item.ending.id)).sort((a,b) => b.score-a.score)[0];
+}
+async function revealHint(){
+  if(screen !== "ending" || report.hint || journal.unlocked.size === ENDINGS.length) return;
+  const current = report;
+  if(!await showRewardAd("下一局的结局提示") || screen !== "ending" || current !== report) return;
+  queuedDeck = queuedDeck || makeDeck();
+  current.hint = bestHint(queuedDeck);
+  showEnding(false);
+  document.getElementById("hint-title")?.focus();
+}
+
+function openDialog(html){
+  if(overlay.open || adPending) return false;
+  overlay.returnValue = "";
+  overlay.innerHTML = html;
+  overlay.showModal();
+  return true;
+}
+
+// ===== TapTap 激励视频广告（官方 AdManager，本应用专属广告位） =====
+/** TapTap 激励视频广告 */
+class TapAdManager {
+  constructor() {
+    this.rewardedVideoAd = null;
+
+    // 用户绑定的奖励回调
+    this.rewardCallback = null;
+    this.closeCallback = null;
+  }
+
+  /**
+   * 初始化激励视频
+   */
+  async init() {
+    console.log('[AdManager] 开始初始化...');
+
+    // 检查 TapTap SDK
+    if (typeof tap === 'undefined') {
+      console.error('[AdManager] TapTap SDK 未加载');
+      throw new Error('TapTap SDK 未加载，请在 TapTap 环境中运行');
+    }
+
+    if (!this.rewardedVideoAd) this._initRewardedVideo();
+  }
+
+  /**
+   * 绑定奖励回调（核心接口）
+   * @param {Function} callback - 用户看完广告后的奖励回调
+   *
+   * 示例：
+   * adManager.onReward(() => {
+   *   console.log('发放奖励：金币 +100');
+   *   player.coins += 100;
+   * });
+   */
+  onClose(callback) {
+    this.closeCallback = callback;
+  }
+
+  onReward(callback) {
+    if (typeof callback !== 'function') {
+      console.error('[AdManager] onReward 参数必须是函数');
+      return;
+    }
+    this.rewardCallback = callback;
+    console.log('[AdManager] 奖励回调已绑定');
+  }
+
+  /**
+   * 显示激励视频广告
+   */
+  showRewardedVideo() {
+    console.log('[AdManager] 调用 showRewardedVideo()');
+
+    if (!this.rewardedVideoAd) {
+      console.error('[AdManager] 激励视频未初始化');
+      return;
+    }
+
+    this.rewardedVideoAd.show().catch((showError) => {
+      console.warn('[AdManager] 激励视频未就绪，重新加载后重试一次:', showError);
+      return this.rewardedVideoAd.load()
+        .then(() => this.rewardedVideoAd.show())
+        .catch((retryError) => {
+          console.error('[AdManager] 激励视频重试失败:', retryError);
+        });
+    });
+  }
+
+  destroy() {
+    if (this.rewardedVideoAd) {
+      this.rewardedVideoAd.destroy();
+      this.rewardedVideoAd = null;
+    }
+  }
+
+  // ============ 私有方法 ============
+
+  /**
+   * 初始化激励视频广告
+   */
+  _initRewardedVideo() {
+    const placements = {"landscape":"1054323","portrait":"1054324"};
+    let width = globalThis.innerWidth;
+    let height = globalThis.innerHeight;
+    if (!(width > 0 && height > 0)) {
+      const info = tap.getSystemInfoSync?.() || {};
+      const hasWindow = info.windowWidth > 0 && info.windowHeight > 0;
+      width = hasWindow ? info.windowWidth : info.screenWidth;
+      height = hasWindow ? info.windowHeight : info.screenHeight;
+    }
+    if (!(width > 0 && height > 0)) {
+      console.warn('[AdManager] 游戏窗口尺寸未就绪，请在布局完成后重新初始化');
+      return;
+    }
+    const orientation = width > height ? 'landscape' : 'portrait';
+    const adUnitId = placements[orientation];
+    if (!adUnitId) {
+      console.warn('[AdManager] 当前游戏方向没有可用激励位');
+      return;
+    }
+    this.rewardedVideoAd = tap.createRewardedVideoAd({ adUnitId, orientation });
+
+    // 监听加载成功
+    this.rewardedVideoAd.onLoad(() => {
+      console.log('[AdManager] 🎉 激励视频加载成功，可以播放');
+    });
+
+    // 监听加载失败
+    this.rewardedVideoAd.onError((err) => {
+      this.lastError = err;
+      console.error('[AdManager] 激励视频错误');
+      console.error('[AdManager] 错误码:', err.errCode || '未知');
+      console.error('[AdManager] 错误信息:', err.errMsg || '未知');
+    });
+
+    // 监听广告关闭（核心逻辑：判断是否看完并发放奖励）
+    this.rewardedVideoAd.onClose((res) => {
+      console.log('[AdManager] 🚪 激励视频关闭');
+
+      if (res && res.isEnded) {
+        console.log('[AdManager] ✅ 用户完整观看视频，发放奖励');
+
+        // 调用用户绑定的奖励回调
+        if (this.rewardCallback) {
+          try {
+            this.rewardCallback();
+          } catch (error) {
+            console.error('[AdManager] 奖励回调执行失败:', error);
+          }
+        } else {
+          console.warn('[AdManager] 未绑定奖励回调，请调用 onReward() 绑定');
+        }
+      } else {
+        console.log('[AdManager] ⚠️ 用户提前关闭，未获得奖励');
+      }
+
+      if (this.closeCallback) { try { this.closeCallback(!!(res && res.isEnded)); } catch (error) {} }
+    });
+
+    // 预加载第一次
+    this.rewardedVideoAd.load().catch((err) => {
+      console.error('[AdManager] 预加载失败:', err);
+    });
+
+    console.log('[AdManager] 激励视频初始化完成');
+  }
+
+}
+
+// 导出单例
+const adManager = new TapAdManager();
+
+window.__tapAdReady = false;
+let adEnsurePromise = null;
+function tapAvailable(){ return typeof tap !== "undefined" && !!tap && typeof tap.createRewardedVideoAd === "function"; }
+async function ensureTapAd(){
+  if(window.__tapAdReady) return true;
+  if(adEnsurePromise) return adEnsurePromise;
+  adEnsurePromise = (async () => {
+    for(let i=0;i<30 && !tapAvailable();i++) await new Promise(r=>setTimeout(r,100));
+    if(!tapAvailable()) return false;
+    try { await adManager.init(); } catch(e){ return false; }
+    if(!adManager.rewardedVideoAd) return false;
+    window.__tapAdReady = true;
+    return true;
+  })();
+  const ok = await adEnsurePromise;
+  if(!ok) adEnsurePromise = null;
+  return ok;
+}
+function adFailDialog(){
+  const err = adManager.lastError || {};
+  const detail = err.errCode ? `（错误码 ${err.errCode}）` : "";
+  openDialog(`
+    <div class="stack">
+      <p class="muted">广告加载失败</p>
+      <h2 id="dialog-title">这条广告暂时看不了${detail}</h2>
+      <p>可能是暂时没有广告填充，过一会儿再点一次试试。</p>
+      <form method="dialog"><button class="primary" autofocus>知道了</button></form>
+    </div>`);
+}
+async function showRewardAd(reward="领取奖励"){
+  const ready = await ensureTapAd().catch(()=>false);
+  if(ready){
+    return new Promise(resolve => {
+      let done = false;
+      const timer = setTimeout(()=>finish(false), 90000);
+      function finish(v){ if(done) return; done = true; clearTimeout(timer); resolve(v); }
+      adManager.onReward(()=>finish(true));
+      adManager.onClose(ended=>{ if(!ended) finish(false); });
+      try { adManager.showRewardedVideo(); } catch(e){ finish(false); }
+    });
+  }
+
+  if(tapAvailable()){ adFailDialog(); return Promise.resolve(false); }
+
+  if(!openDialog(`
+    <div class="stack">
+      <p class="muted">演示激励视频</p>
+      <h2 id="dialog-title">${reward}</h2>
+      <p role="status"><strong class="countdown" id="ad-seconds">3</strong> 秒后领取奖励</p>
+      <form method="dialog"><button value="cancel" autofocus>取消</button></form>
+    </div>`)) return Promise.resolve(false);
+  adPending = true;
+  const deadline = performance.now()+3000;
+  const display = overlay.querySelector("#ad-seconds");
+  return new Promise(resolve => {
+    const timer = setInterval(() => {
+      if(!overlay.open) return;
+      const remaining = Math.ceil((deadline-performance.now())/1000);
+      if(remaining <= 0){
+        overlay.close("reward");
+      }else if(display.textContent !== String(remaining)){
+        display.textContent = String(remaining);
+      }
+    },100);
+    overlay.addEventListener("close",() => {
+      clearInterval(timer);
+      adPending = false;
+      resolve(overlay.returnValue === "reward");
+    },{once:true});
+  });
+}
+
+function shareText(current){
+  const learned = traitNames(current.traits & ~current.initial);
+  return [
+    `《星尘小屋》· 第 ${current.round} 周目`,
+    current.ending.name,
+    current.ending.quote,
+    ATTRS.map(([name],i) => `${name} ${current.stats[i]}`).join(" · "),
+    `初始特质 ${traitNames(current.initial).join("、")}`,
+    ...(learned.length ? [`旅途特质 ${learned.join("、")}`] : [])
+  ].join("\n");
+}
+async function copyShare(){
+  if(screen !== "ending") return;
+  const current = report;
+  const text = shareText(current);
+  let copied = false;
+  try{
+    await navigator.clipboard.writeText(text);
+    copied = true;
+  }catch{}
+  if(screen !== "ending" || current !== report) return;
+  if(!copied && !overlay.open && !adPending){
+    const temp = document.createElement("textarea");
+    temp.className = "copy-helper";
+    temp.value = text;
+    temp.readOnly = true;
+    game.append(temp);
+    temp.select();
+    temp.setSelectionRange(0,text.length);
+    try{ copied = document.execCommand("copy"); }catch{}
+    temp.remove();
+    game.querySelector('[data-action="copy"]')?.focus({preventScroll:true});
+  }
+  if(copied){
+    document.getElementById("share-status").textContent = "分享文案已复制。";
+  }else if(openDialog(`
+    <div class="stack">
+      <h2 id="dialog-title">分享文案</h2>
+      <p class="muted">选中文案后即可手动复制。</p>
+      <textarea readonly aria-label="可复制的分享文案"></textarea>
+      <form method="dialog"><button>关闭</button></form>
+    </div>`)){
+    const field = overlay.querySelector("textarea");
+    field.value = text;
+    field.focus();
+    field.select();
+  }
+}
+
+function createBgm() {
+  const MASTER_VOLUME = 0.15;
+  const CHORD_INTERVAL_MS = 8500;
+
+  // C Major / A Minor dreamy progression with smooth voice leading
+  const CHORDS = [
+    [130.81, 196.00, 246.94, 329.63], // Cmaj7: C3, G3, B3, E4
+    [110.00, 196.00, 246.94, 261.63], // Am9:   A2, G3, B3, C4
+    [174.61, 220.00, 261.63, 329.63], // Fmaj7: F3, A3, C4, E4
+    [146.83, 196.00, 246.94, 329.63]  // G6:    D3, G3, B3, E4
+  ];
+
+  // C Major pentatonic upper registers for twinkling starlight plucks
+  const PENTATONIC = [
+    523.25, // C5
+    587.33, // D5
+    659.25, // E5
+    783.99, // G5
+    880.00, // A5
+    1046.50, // C6
+    1174.66, // D6
+    1318.51, // E6
+    1567.98  // G6
+  ];
+
+  let ctx = null;
+  let masterGain = null;
+  let padBus = null;
+  let pluckBus = null;
+  let fxSend = null;
+
+  let enabled = true;
+  let wantsPlay = false;
+  let isPlaying = false;
+  let chordIndex = 0;
+  let lastPluckIndex = -1;
+
+  const activeOscillators = new Set();
+  const activeTimers = new Set();
+
+  function trackTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      activeTimers.delete(id);
+      if (isPlaying && ctx) {
+        fn();
+      }
+    }, delayMs);
+    activeTimers.add(id);
+    return id;
+  }
+
+  function trackOscillator(osc) {
+    activeOscillators.add(osc);
+    osc.onended = () => {
+      activeOscillators.delete(osc);
+      try {
+        osc.disconnect();
+      } catch (_) {}
+    };
+    return osc;
+  }
+
+  function buildAudioGraph() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return false;
+
+    ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    // Master chain with gentle low-pass warmth
+    masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, now);
+    masterGain.gain.exponentialRampToValueAtTime(
+      enabled ? MASTER_VOLUME : 0.0001,
+      now + 1.8
+    );
+
+    const masterFilter = ctx.createBiquadFilter();
+    masterFilter.type = 'lowpass';
+    masterFilter.frequency.setValueAtTime(2600, now);
+    masterFilter.Q.setValueAtTime(0.5, now);
+
+    masterFilter.connect(masterGain);
+    masterGain.connect(ctx.destination);
+
+    // Pad bus with slow breathing LFO
+    padBus = ctx.createGain();
+    padBus.gain.setValueAtTime(0.75, now);
+
+    const padFilter = ctx.createBiquadFilter();
+    padFilter.type = 'lowpass';
+    padFilter.frequency.setValueAtTime(780, now);
+    padFilter.Q.setValueAtTime(0.7, now);
+
+    const breathLfo = trackOscillator(ctx.createOscillator());
+    const breathDepth = ctx.createGain();
+    breathLfo.type = 'sine';
+    breathLfo.frequency.setValueAtTime(0.11, now);
+    breathDepth.gain.setValueAtTime(0.16, now);
+    breathLfo.connect(breathDepth);
+    breathDepth.connect(padBus.gain);
+    breathLfo.start(now);
+
+    padBus.connect(padFilter);
+    padFilter.connect(masterFilter);
+
+    // Pluck bus
+    pluckBus = ctx.createGain();
+    pluckBus.gain.setValueAtTime(0.9, now);
+    pluckBus.connect(masterFilter);
+
+    // Warm cross-feedback stereo delay for night-sky ambience
+    fxSend = ctx.createGain();
+    fxSend.gain.setValueAtTime(0.32, now);
+
+    const delayL = ctx.createDelay(2.0);
+    const delayR = ctx.createDelay(2.0);
+    delayL.delayTime.setValueAtTime(0.43, now);
+    delayR.delayTime.setValueAtTime(0.67, now);
+
+    const fbL = ctx.createGain();
+    const fbR = ctx.createGain();
+    fbL.gain.setValueAtTime(0.38, now);
+    fbR.gain.setValueAtTime(0.34, now);
+
+    const dampL = ctx.createBiquadFilter();
+    const dampR = ctx.createBiquadFilter();
+    dampL.type = 'lowpass';
+    dampR.type = 'lowpass';
+    dampL.frequency.setValueAtTime(1400, now);
+    dampR.frequency.setValueAtTime(1200, now);
+
+    fxSend.connect(delayL);
+    fxSend.connect(delayR);
+
+    delayL.connect(dampL);
+    dampL.connect(fbL);
+    fbL.connect(delayR);
+
+    delayR.connect(dampR);
+    dampR.connect(fbR);
+    fbR.connect(delayL);
+
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panL = ctx.createStereoPanner();
+      const panR = ctx.createStereoPanner();
+      panL.pan.setValueAtTime(-0.55, now);
+      panR.pan.setValueAtTime(0.55, now);
+      dampL.connect(panL);
+      dampR.connect(panR);
+      panL.connect(masterFilter);
+      panR.connect(masterFilter);
+    } else {
+      dampL.connect(masterFilter);
+      dampR.connect(masterFilter);
+    }
+
+    return true;
+  }
+
+  function playChordPad() {
+    if (!isPlaying || !ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = CHORDS[chordIndex];
+    chordIndex = (chordIndex + 1) % CHORDS.length;
+
+    const attack = 3.2;
+    const sustain = 3.0;
+    const release = 4.8;
+    const totalDuration = attack + sustain + release;
+
+    notes.forEach((freq, i) => {
+      const voiceGain = ctx.createGain();
+      const peak = i === 0 ? 0.18 : 0.12;
+
+      voiceGain.gain.setValueAtTime(0.0001, now);
+      voiceGain.gain.linearRampToValueAtTime(peak, now + attack);
+      voiceGain.gain.setValueAtTime(peak * 0.92, now + attack + sustain);
+      voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + totalDuration);
+
+      const oscSine = trackOscillator(ctx.createOscillator());
+      oscSine.type = 'sine';
+      oscSine.frequency.setValueAtTime(freq, now);
+
+      const oscTri = trackOscillator(ctx.createOscillator());
+      oscTri.type = 'triangle';
+      oscTri.frequency.setValueAtTime(freq, now);
+      oscTri.detune.setValueAtTime((i % 2 === 0 ? 1 : -1) * 3.5, now);
+
+      const triMix = ctx.createGain();
+      triMix.gain.setValueAtTime(0.22, now);
+
+      oscSine.connect(voiceGain);
+      oscTri.connect(triMix);
+      triMix.connect(voiceGain);
+
+      voiceGain.connect(padBus);
+      voiceGain.connect(fxSend);
+
+      oscSine.start(now);
+      oscTri.start(now);
+      oscSine.stop(now + totalDuration + 0.1);
+      oscTri.stop(now + totalDuration + 0.1);
+    });
+
+    trackTimer(playChordPad, CHORD_INTERVAL_MS);
+  }
+
+  function pickStarNoteIndex() {
+    let idx;
+    let attempts = 0;
+    do {
+      // Favor gentle middle-upper register while occasionally sparkling higher
+      const r = Math.random();
+      if (r < 0.72) {
+        idx = Math.floor(Math.random() * 6);
+      } else {
+        idx = 5 + Math.floor(Math.random() * (PENTATONIC.length - 5));
+      }
+      attempts++;
+    } while (idx === lastPluckIndex && attempts < 5);
+    lastPluckIndex = idx;
+    return idx;
+  }
+
+  function triggerStarPluck(timeOffset, velocityScale) {
+    if (!isPlaying || !ctx) return;
+
+    const startTime = ctx.currentTime + timeOffset;
+    const freq = PENTATONIC[pickStarNoteIndex()];
+    const decay = 2.0 + Math.random() * 1.4;
+    const peak = (0.14 + Math.random() * 0.08) * velocityScale;
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(peak, startTime + 0.018);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + decay);
+
+    const oscMain = trackOscillator(ctx.createOscillator());
+    oscMain.type = 'sine';
+    oscMain.frequency.setValueAtTime(freq, startTime);
+
+    const oscShimmer = trackOscillator(ctx.createOscillator());
+    oscShimmer.type = 'triangle';
+    oscShimmer.frequency.setValueAtTime(freq * 2, startTime);
+
+    const shimmerGain = ctx.createGain();
+    shimmerGain.gain.setValueAtTime(0.08, startTime);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.0001, startTime + decay * 0.35);
+
+    oscMain.connect(env);
+    oscShimmer.connect(shimmerGain);
+    shimmerGain.connect(env);
+
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.65, startTime);
+      env.connect(panner);
+      panner.connect(pluckBus);
+      panner.connect(fxSend);
+    } else {
+      env.connect(pluckBus);
+      env.connect(fxSend);
+    }
+
+    oscMain.start(startTime);
+    oscShimmer.start(startTime);
+    oscMain.stop(startTime + decay + 0.1);
+    oscShimmer.stop(startTime + decay + 0.1);
+  }
+
+  function scheduleStarPlucks() {
+    if (!isPlaying || !ctx) return;
+
+    triggerStarPluck(0, 1.0);
+
+    // Occasional soft twin-star echo note
+    if (Math.random() < 0.28) {
+      triggerStarPluck(0.45 + Math.random() * 0.35, 0.55);
+    }
+
+    const nextDelay = 2000 + Math.random() * 3200;
+    trackTimer(scheduleStarPlucks, nextDelay);
+  }
+
+  function cleanupAudio() {
+    isPlaying = false;
+
+    activeTimers.forEach((id) => clearTimeout(id));
+    activeTimers.clear();
+
+    activeOscillators.forEach((osc) => {
+      osc.onended = null;
+      try {
+        osc.stop();
+      } catch (_) {}
+      try {
+        osc.disconnect();
+      } catch (_) {}
+    });
+    activeOscillators.clear();
+
+    if (ctx) {
+      const oldCtx = ctx;
+      ctx = null;
+      masterGain = null;
+      padBus = null;
+      pluckBus = null;
+      fxSend = null;
+      try {
+        oldCtx.close();
+      } catch (_) {}
+    }
+  }
+
+  function start() {
+    wantsPlay = true;
+    if (isPlaying) {
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return;
+    }
+
+    if (!buildAudioGraph()) return;
+
+    isPlaying = true;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
+    playChordPad();
+    trackTimer(scheduleStarPlucks, 1400);
+  }
+
+  function stop() {
+    wantsPlay = false;
+    cleanupAudio();
+  }
+
+  function setEnabled(nextEnabled) {
+    enabled = Boolean(nextEnabled);
+
+    if (isPlaying && ctx && masterGain) {
+      const now = ctx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setValueAtTime(
+        Math.max(masterGain.gain.value, 0.0001),
+        now
+      );
+      masterGain.gain.exponentialRampToValueAtTime(
+        enabled ? MASTER_VOLUME : 0.0001,
+        now + 0.6
+      );
+      if (enabled && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+    } else if (enabled && wantsPlay && !isPlaying) {
+      start();
+    }
+  }
+
+  return {
+    start,
+    stop,
+    setEnabled
+  };
+}
+
+// ===== 背景音乐（Gemini 作曲，WebAudio 生成式） =====
+const bgm = createBgm();
+const BGM_KEY = "stardust_house_bgm";
+function bgmOn(){ try { return localStorage.getItem(BGM_KEY) !== "0"; } catch(e){ return true; } }
+function toggleBgm(){
+  const next = !bgmOn();
+  try { localStorage.setItem(BGM_KEY, next ? "1" : "0"); } catch(e){}
+  if(next) bgm.start(); else bgm.stop();
+  if(screen === "home") showHome(false);
+}
+document.addEventListener("pointerdown", () => { if(bgmOn()) bgm.start(); }, {once:true});
+
+const actions = {
+  home:() => showHome(), gallery:showGallery, traits:showTraits, start:startRun,
+  trait:control => toggleTrait(Number(control.dataset.index)),
+  choose:control => choose(Number(control.dataset.index)),
+  next:nextDay, rewind, hint:revealHint, copy:copyShare, bgm:toggleBgm
+};
+game.addEventListener("click",event => {
+  const control = event.target.closest("button[data-action]");
+  if(control && !control.disabled && !overlay.open && !adPending) actions[control.dataset.action]?.(control);
+});
+showHome(false);
+</script>
+</body>
+</html>

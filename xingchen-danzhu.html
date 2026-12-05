@@ -1,0 +1,3236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090f19">
+<title>星辰造物：弹珠增量</title>
+<style>
+:root{
+  color-scheme:dark;
+  --accent:#82f1d6;
+  --ink:#f0f3f9;
+  --muted:#adbacd;
+  --line:#333e51;
+  --gold:#ffda8a;
+  --gold-line:#d9b27176;
+  --gold-fill:linear-gradient(125deg,#fff1be 0%,#f7d17b 43%,#dd9d49 100%);
+  --panel-radius:18px;
+  --gap:8px;
+  font:14px system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  min-height:100vh;
+  margin:0;
+  color:var(--ink);
+  background:
+    radial-gradient(circle at 15px 27px,#d7eaff65 0 .65px,transparent 1.5px) 0 0/163px 145px,
+    radial-gradient(circle at 51px 79px,#e8bc7654 0 .7px,transparent 1.55px) 0 0/121px 193px,
+    radial-gradient(ellipse at 50% -12%,#2b3a51,transparent 67%),
+    radial-gradient(ellipse at 96% 80%,#211b35,transparent 56%),
+    #090e18;
+}
+h1,h2,h3,p,dl,dd{margin:0}
+button{
+  font:inherit;
+  color:inherit;
+  cursor:pointer;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .13s ease,border-color .16s ease;
+}
+button:not(.node):not(:disabled):active{transform:scale(.97)}
+button:disabled{cursor:default}
+button:focus-visible,.tree-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.relative{position:relative}
+.grid{display:grid}
+.flex{display:flex}
+.items-center{align-items:center}
+.items-end{align-items:flex-end}
+.justify-between{justify-content:space-between}
+.min-w-0{min-width:0}
+.w-full{width:100%}
+.mono{font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;font-variant-numeric:tabular-nums}
+.app{
+  width:min(100%,520px);
+  height:100vh;
+  height:100dvh;
+  min-height:570px;
+  max-height:1100px;
+  margin:auto;
+  padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  display:grid;
+  grid-template-rows:auto minmax(205px,1fr) auto auto;
+  gap:var(--gap);
+}
+.hud,.controls{border:1px solid var(--line);border-radius:var(--panel-radius)}
+.hud{
+  position:relative;
+  padding:10px 13px 12px;
+  border-color:var(--gold-line);
+  background:linear-gradient(145deg,#202d41db,#121c2cdb 54%,#101725e8);
+  box-shadow:0 9px 24px #03060e61,inset 0 1px 0 #fff1d117;
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+}
+.hud::before{
+  content:"";
+  position:absolute;
+  inset:-1px 13% auto;
+  height:1px;
+  pointer-events:none;
+  background:linear-gradient(90deg,transparent,#f9d894a6,transparent);
+}
+.mast,.brand,.readings,.stage-line{gap:var(--gap)}
+.brand h1{color:#f6ebd7;font-size:clamp(15px,4.4vw,20px);font-weight:800;line-height:1.25;letter-spacing:.035em}
+.mark{
+  position:relative;
+  flex:0 0 25px;
+  width:25px;
+  height:25px;
+  border:1px solid #e5bf7677;
+  border-radius:50%;
+  background:#e2b26815;
+  box-shadow:0 0 12px #e2b26823;
+}
+.mark::before,.mark::after{content:"";position:absolute;border-radius:50%}
+.mark::before{inset:6px 1px;border:1px solid #ffdc95;transform:rotate(-33deg)}
+.mark::after{inset:9px;background:#ffebbb;box-shadow:0 0 8px #ffcc77}
+.sound,.close{
+  flex:none;
+  min-height:32px;
+  padding:4px 9px;
+  border:1px solid #6a768d73;
+  border-radius:9px;
+  background:#101824dc;
+  color:var(--muted);
+  font-size:12px;
+}
+.sound[aria-pressed="true"]{color:var(--accent)}
+.readings{margin:8px 0;padding-top:7px;border-top:1px solid #b0bad323}
+.caption{display:block;color:var(--muted);font-size:11px;letter-spacing:.055em}
+.balance{
+  display:block;
+  margin-top:2px;
+  overflow-wrap:anywhere;
+  color:var(--gold);
+  font-size:clamp(27px,8vw,43px);
+  font-weight:850;
+  line-height:1.04;
+  letter-spacing:-.055em;
+  text-shadow:0 0 17px #efb75566,0 2px 3px #050810;
+}
+.average{text-align:right;white-space:nowrap}
+.average strong{display:block;margin-top:2px;color:#d6e3f5;font-size:clamp(14px,4.2vw,20px)}
+.stage-line{font-size:11px;color:var(--muted)}
+#phase{color:#f3dbad;font-weight:750;white-space:nowrap}
+#next{text-align:right;overflow-wrap:anywhere}
+.track{height:5px;margin-top:6px;overflow:hidden;border-radius:7px;background:#070c14}
+.track i{display:block;width:100%;height:100%;transform:scaleX(0);transform-origin:left;border-radius:inherit;background:var(--accent);transition:transform .18s}
+#progress{
+  position:relative;
+  height:6px;
+  overflow:visible;
+  box-shadow:inset 0 0 0 1px #d9ac6340;
+}
+#progress i{background:linear-gradient(90deg,#9d6336,#e9ad57 52%,#fff0b7);box-shadow:0 0 9px #e9a74e7d}
+#progress::after{
+  content:"";
+  position:absolute;
+  top:50%;
+  left:calc(var(--stage-progress,0) * 100%);
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:#fff3c7;
+  box-shadow:0 0 5px #fff0b5,0 0 13px #ffb754;
+  opacity:clamp(0,calc(var(--stage-progress,0) * 2000),1);
+  transform:translate(-50%,-50%);
+  transition:left .18s;
+  pointer-events:none;
+}
+.arena{
+  isolation:isolate;
+  overflow:hidden;
+  border:1px solid #56657c9b;
+  border-radius:21px;
+  background:#080d18;
+  box-shadow:0 8px 24px #04070e71;
+}
+#field{position:absolute;inset:0;width:100%;height:100%;display:block}
+.arena::after{
+  content:"";
+  position:absolute;
+  z-index:1;
+  inset:-24px;
+  pointer-events:none;
+  background-image:
+    radial-gradient(circle at 19px 27px,#ffe3b6b9 0 .7px,transparent 1.65px),
+    radial-gradient(circle at 73px 39px,#b5dafa9a 0 .75px,transparent 1.8px),
+    radial-gradient(circle at 46px 82px,#f7d09d75 0 .55px,transparent 1.35px);
+  background-size:127px 149px,161px 113px,113px 173px;
+  opacity:.5;
+  animation:dust-drift 48s ease-in-out infinite alternate;
+}
+@keyframes dust-drift{
+  from{transform:translate3d(-18px,14px,0)}
+  to{transform:translate3d(20px,-17px,0)}
+}
+.field-top,.field-bottom{
+  position:absolute;
+  z-index:2;
+  left:12px;
+  right:12px;
+  gap:6px;
+  pointer-events:none;
+  color:#c4d3e8;
+  font-size:11px;
+  text-shadow:0 1px 4px #000;
+}
+.field-top{top:10px;align-items:flex-start}
+.field-bottom{bottom:10px;align-items:flex-end;flex-wrap:wrap}
+.field-top span,.field-bottom span{padding:4px 7px;border:1px solid #7894bb47;border-radius:8px;background:#0b1422e5}
+#wave-readout,#live-readout,#result-combo{
+  font-weight:850;
+  font-variant-numeric:tabular-nums;
+  -webkit-text-stroke:.8px #080e1a;
+  paint-order:stroke fill;
+  text-shadow:0 1px 2px #04070e,0 0 9px #010409a6;
+}
+#wave-readout{
+  padding:5px 9px;
+  border-color:#839bc368;
+  background:linear-gradient(140deg,#202e45f2,#0f1828ed);
+  color:#f4f5fc;
+  font-size:clamp(13px,3.9vw,17px);
+  line-height:1.22;
+}
+#ball-readout{flex:none}
+#live-readout{
+  padding:5px 9px;
+  border-color:#d9ac626b;
+  background:linear-gradient(140deg,#2a241fef,#111623ef);
+  color:#ffe3a4;
+  font-size:clamp(13px,3.8vw,17px);
+  line-height:1.22;
+  transform-origin:left bottom;
+}
+#reinforcement-readout{color:#a1edff}
+#flash-readout,#wave-readout.golden{color:#ffebaa;border-color:#e8bf628a}
+#wave-readout.golden{background:linear-gradient(140deg,#503c24f2,#201923f2);box-shadow:0 0 14px #efb4532e}
+#flash-readout{margin-left:auto}
+.wave-speed{position:fixed;z-index:10;top:max(5px,env(safe-area-inset-top));right:max(5px,env(safe-area-inset-right));pointer-events:none;color:var(--accent);font-size:18px;font-weight:900;line-height:1;text-shadow:0 0 14px var(--accent),0 2px 5px #050910}
+.wave-speed.play{animation:wave-speed-in .95s ease-in-out both}
+@keyframes wave-speed-in{
+  0%{top:50%;right:50%;transform:translate(50%,-50%) scale(2);opacity:0}
+  18%,42%{top:50%;right:50%;transform:translate(50%,-50%) scale(4);opacity:1}
+  100%{top:max(5px,env(safe-area-inset-top));right:max(5px,env(safe-area-inset-right));transform:none;opacity:1}
+}
+.controls{padding:var(--gap);background:linear-gradient(145deg,#1a2435,#101723);box-shadow:inset 0 1px 0 #e3eaff0c}
+.fire-row{gap:var(--gap)}
+.launch,.overlap{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--gap);
+  min-width:0;
+  min-height:44px;
+  padding:7px;
+  border:1px solid #d5af6b;
+  border-radius:11px;
+  font-size:14px;
+  font-weight:800;
+}
+.launch{
+  position:relative;
+  isolation:isolate;
+  background:var(--gold-fill);
+  color:#26180c;
+  font-size:16px;
+  font-weight:900;
+  letter-spacing:.035em;
+  box-shadow:inset 0 1px 0 #fff7d8b3,0 3px 9px #d296453d;
+}
+.launch:not(:disabled)::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  box-shadow:0 0 17px #ffbe6299;
+  pointer-events:none;
+  animation:launch-breathe 2.8s ease-in-out infinite;
+}
+@keyframes launch-breathe{0%,100%{opacity:.25}50%{opacity:.83}}
+.launch small{white-space:nowrap;font-size:11px;padding:2px 5px;border-radius:5px;background:#52301522;letter-spacing:0}
+.overlap{flex:none;background:#231d31;border-color:#7f64974f;color:#e3cefb}
+.control-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);margin-top:var(--gap)}
+.control{
+  min-width:0;
+  min-height:39px;
+  padding:5px 7px;
+  border:1px solid #45566e;
+  border-radius:9px;
+  background:#151f30;
+  text-align:left;
+  line-height:1.25;
+}
+.control b{display:block;font-size:12px}
+.control small{display:block;margin-top:2px;color:#bac7d8;font-size:10px}
+.control[aria-pressed="true"] b{color:var(--accent)}
+.control.burst{border-color:#806447;background:#241e1c;color:#f7dcad}
+.control.kit{border-color:#69587f;background:#221d30;color:#e8d8fc}
+.control.burst small,.control.kit small{color:inherit}
+.tree-trigger{
+  grid-column:1/-1;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--gap);
+  min-height:44px;
+  padding:6px 11px;
+  border:1px solid #7888a871;
+  border-radius:11px;
+  background:linear-gradient(105deg,#1c2a40,#24314b 61%,#30263e);
+  box-shadow:inset 0 1px 0 #b8c9ed19;
+  text-align:left;
+}
+.tree-trigger b{display:flex;align-items:center;gap:var(--gap);font-size:15px;letter-spacing:.035em}
+.tree-trigger b span{color:#f8d89c;text-shadow:0 0 9px #e8b46062}
+.tree-indicator{width:7px;height:7px;border-radius:50%;background:#8496b5;opacity:.42}
+.tree-trigger[data-available="true"] .tree-indicator{background:#91f6b6;box-shadow:0 0 9px #91f6b6a3;animation:breathe 1.7s ease-in-out infinite}
+.tree-badge{flex:none;padding:4px 7px;border:1px solid #a5bcdf47;border-radius:6px;background:#1019289c;color:#e1edff;font-size:11px}
+footer{text-align:center;color:#9aa9be;font-size:10px;letter-spacing:.12em}
+dialog{color:var(--ink)}
+dialog::backdrop{background:#03060dcc}
+.reward-dialog,.result-card{
+  border:1px solid var(--gold-line);
+  border-radius:21px;
+  background:
+    radial-gradient(ellipse at 50% 0,#73523952,transparent 65%),
+    linear-gradient(145deg,#202537,#131a29 72%);
+  box-shadow:0 23px 70px #000b,0 0 28px #edb56424,inset 0 0 0 3px #f1cf8c0d;
+}
+.reward-dialog{position:fixed;inset:0;width:min(calc(100% - 28px),390px);max-height:calc(100% - 28px);margin:auto;padding:19px;overflow:auto}
+#offline[open]{animation:result-in .28s cubic-bezier(.2,.75,.25,1) both}
+.reward-dialog h2,.result-card h2{color:#ffdf9b;font-size:clamp(20px,5.4vw,24px);font-weight:850;line-height:1.24;letter-spacing:.035em}
+.reward-dialog p{margin:8px 0 14px;color:#b7c4d8;font-size:13px;line-height:1.6}
+.actions{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:var(--gap)}
+.actions button,.cancel,.buy-skill{
+  min-width:0;
+  min-height:43px;
+  padding:7px 9px;
+  border:1px solid #52647e;
+  border-radius:10px;
+  background:#1a2538;
+  font-size:12px;
+  font-weight:700;
+}
+.actions b{display:block;margin-top:3px;overflow-wrap:anywhere;font-size:clamp(15px,4.1vw,18px)}
+.actions .primary,.buy-skill{border-color:#edc67c;background:var(--gold-fill);color:#291a0c;font-weight:850}
+#claim-value{--reward-ink:#ffe09c}
+#double-value{--reward-ink:#39230e}
+.ad-count{text-align:center;color:var(--accent);font-size:46px;font-weight:800}
+.cancel{margin-top:13px}
+.tree-dialog{
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%;
+  height:100dvh;
+  max-width:none;
+  max-height:none;
+  margin:0;
+  padding:0;
+  overflow:hidden;
+  border:0;
+  background:
+    radial-gradient(ellipse at 45% 14%,#3d305960,transparent 60%),
+    radial-gradient(ellipse at 85% 82%,#1d40505c,transparent 51%),
+    #090e1a;
+}
+.tree-wrap{
+  width:min(100%,900px);
+  height:100%;
+  margin:auto;
+  padding:max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  grid-template-rows:auto minmax(110px,1fr) auto;
+  gap:var(--gap);
+}
+.tree-head{gap:var(--gap);padding:8px 4px;border-bottom:1px solid #b89a6250}
+.tree-head h2{color:#f5e3bf;font-size:22px;font-weight:850;white-space:nowrap}
+.tree-wallet{margin-left:auto;color:var(--gold);font-size:clamp(13px,3.8vw,17px);text-align:right;overflow-wrap:anywhere}
+.close{color:var(--ink);min-height:36px}
+.tree-view{min-height:0}
+.tree-scroll{
+  position:absolute;
+  inset:0;
+  isolation:isolate;
+  overflow:hidden;
+  overflow:clip;
+  overscroll-behavior:contain;
+  touch-action:none;
+  user-select:none;
+  cursor:grab;
+  border-radius:14px;
+  box-shadow:inset 0 0 0 1px #8094b330,inset 0 0 54px #0407118c;
+  background-image:
+    radial-gradient(circle at 13px 21px,#b2d8fc4e 0 1px,transparent 1.7px),
+    radial-gradient(circle at 43px 57px,#f3cd9536 0 1px,transparent 1.6px),
+    radial-gradient(ellipse at center,#43578f35,transparent 72%);
+  background-size:91px 103px,113px 137px,100% 100%;
+}
+.tree-scroll.panning,.tree-scroll.panning .node{cursor:grabbing}
+.tree-grid{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0;pointer-events:none;z-index:1}
+#tree-lines{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.node-tile{position:absolute;width:92px;transform:translate(-50%,-24px);display:grid;justify-items:center;gap:4px;text-align:center}
+.node-tile.root{transform:translate(-50%,-32px)}
+.node{
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:48px;
+  height:48px;
+  padding:0;
+  border:2px solid #566582;
+  border-radius:50%;
+  background:#171f32;
+  color:#c7d0e4;
+  font-size:24px;
+  line-height:1;
+  pointer-events:auto;
+  touch-action:none;
+}
+.node[data-state="owned"]{
+  border-color:#eac47e;
+  color:#ffde9a;
+  background:radial-gradient(circle at 48% 31%,#51402c,#232028 68%);
+  box-shadow:0 0 16px #edbb6675,inset 0 0 12px #ffc97331;
+  text-shadow:0 0 8px #f9ca7296;
+}
+.root .node[data-state="owned"]{
+  width:64px;
+  height:64px;
+  font-size:31px;
+  color:#fff0c5;
+  background:radial-gradient(circle,#2c2130 20%,#63503a 46%,#d2a460 63%,#211d2b 72%);
+  box-shadow:0 0 26px #f3bd748c,inset 0 0 13px #ffe4a191;
+}
+.node[data-state="available"]{
+  border-color:#76dbac;
+  color:#c0ffdb;
+  background:radial-gradient(circle at 50% 38%,#295247,#142923 72%);
+  box-shadow:0 0 10px #68f1a43f;
+}
+.node[data-state="available"]::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  box-shadow:0 0 13px #68f1a477;
+  pointer-events:none;
+  animation:breathe 1.7s ease-in-out infinite;
+}
+.node[data-state="locked"]{
+  border-color:#65738e83;
+  background:#1c2335ba;
+  color:#a9b6ce;
+  opacity:.73;
+}
+.node[data-state="locked"]::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 20% 24%,#c1cce346,transparent 60%),
+    radial-gradient(ellipse at 76% 70%,#929dbd55,transparent 67%),
+    linear-gradient(145deg,transparent 20%,#8291b332 50%,transparent 76%);
+}
+.node[aria-pressed="true"]{outline:2px solid #fff0c5;outline-offset:3px}
+.node-level{position:absolute;right:-12px;top:-5px;padding:2px 4px;border:1px solid var(--branch);border-radius:5px;background:#151923;color:#ffe4af;font-size:11px;font-weight:800;white-space:nowrap}
+.node-name{max-width:100%;padding:2px 4px;border-radius:5px;background:#10172ae6;color:#d7e1f3;font-size:12px;font-weight:650;line-height:1.15}
+.node[data-state="owned"]+.node-name{color:var(--branch)}
+.node[data-state="available"]+.node-name{color:#bbffd0}
+.node[data-state="locked"]+.node-name{color:#acb8cd;background:#111827b5}
+.tree-zoom{position:absolute;z-index:2;right:7px;bottom:7px;display:flex;gap:4px;padding:4px;border:1px solid #526584;border-radius:11px;background:#101828ee}
+.tree-zoom button{min-width:36px;min-height:34px;padding:3px 7px;border:1px solid #4b5d79;border-radius:7px;background:#192437;font-weight:750}
+.skill-detail{
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:var(--gap);
+  align-items:center;
+  max-height:32dvh;
+  overflow:auto;
+  padding:11px 12px;
+  border:1px solid #c39a5eb0;
+  border-radius:14px;
+  background:
+    radial-gradient(ellipse at 12% 0,#8b613e55,transparent 57%),
+    radial-gradient(ellipse at 100% 110%,#75513858,transparent 52%),
+    repeating-linear-gradient(106deg,#e8c59608 0 1px,transparent 1px 6px),
+    linear-gradient(145deg,#30251f,#1e1920 74%);
+  box-shadow:inset 0 0 0 3px #d7aa6820,inset 0 0 24px #120c0f99,0 8px 25px #03060d8c;
+}
+.skill-detail .caption{color:#d4b893}
+.skill-detail h3{margin-top:2px;color:#ffe4b5;font-size:17px;font-weight:800}
+.skill-detail p{margin-top:4px;color:#e1d2c0;font-size:12px;line-height:1.45}
+#skill-next{color:#aee6cf}
+#skill-cost{display:block;margin-top:4px;color:var(--gold);font-size:14px}
+#skill-status{color:#edbf86}
+@keyframes breathe{0%,100%{opacity:.52}50%{opacity:1}}
+.launch:disabled,.overlap:disabled,.control:disabled,.tree-trigger:disabled,.sound:disabled,.close:disabled,
+.tree-zoom button:disabled,.actions button:disabled,.cancel:disabled,.buy-skill:disabled{
+  border-color:#3b4350;
+  background:#1a202b;
+  color:#919aa9;
+  box-shadow:none;
+}
+.control:disabled b,.control:disabled small,.launch:disabled small,.actions button:disabled b{color:#919aa9}
+.launch:disabled small{background:#78839323}
+.settlement{
+  position:fixed;
+  inset:0;
+  z-index:20;
+  display:grid;
+  place-items:center;
+  align-items:safe center;
+  padding:max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left));
+  background:#03060dbf;
+  cursor:pointer;
+  touch-action:manipulation;
+  overflow:auto;
+}
+.result-card{width:min(100%,365px);padding:18px 19px 16px;cursor:default;animation:result-in .28s cubic-bezier(.2,.75,.25,1) both}
+.result-card h2{text-align:center}
+.result-card dl{margin:11px 0}
+.result-line{display:flex;justify-content:space-between;align-items:baseline;gap:var(--gap);padding:5px 0;color:#c9d5e3;font-size:13px}
+.result-line+.result-line{border-top:1px solid #b7c6df12}
+.result-line dd{color:#f0f6ff;font-weight:750;text-align:right;overflow-wrap:anywhere}
+.result-line .critical,#result-combo{color:#ffda81}
+#result-combo{font-size:17px}
+.result-pay{padding-top:9px;border-top:1px solid #d7bd7c65;text-align:center}
+.result-pay strong{
+  --reward-ink:#ffe09c;
+  --reward-glow:0 0 18px #efb35a73;
+  display:block;
+  margin-top:2px;
+  font-size:clamp(26px,7.6vw,39px);
+  font-weight:850;
+  line-height:1.15;
+  letter-spacing:-.045em;
+  overflow-wrap:anywhere;
+}
+#result-reward,#claim-value,#double-value{
+  position:relative;
+  color:var(--reward-text,var(--reward-ink));
+  text-shadow:var(--reward-shadow,var(--reward-glow,none));
+}
+#result-reward::after,#claim-value::after,#double-value::after{
+  content:var(--reward-roll,"");
+  content:var(--reward-roll,"") / "";
+  position:absolute;
+  inset:0;
+  color:var(--reward-ink);
+  text-shadow:var(--reward-glow,none);
+  pointer-events:none;
+}
+.result-actions{margin-top:10px}
+.flight{position:fixed;z-index:30;left:0;top:0;pointer-events:none;color:#ffdf91;font-weight:800;text-shadow:0 0 11px #eaa24b}
+.evolution{position:fixed;inset:0;z-index:21;display:grid;place-content:center;text-align:center;pointer-events:none;opacity:0;overflow:hidden;background:radial-gradient(ellipse at center,#141d31e8 5%,#101a2be0 31%,#101a2540 73%)}
+.evolution::before{content:"";position:absolute;left:50%;top:50%;width:max(180vw,180vh);aspect-ratio:1;border:6px solid var(--accent);border-radius:50%;box-shadow:0 0 60px var(--accent);opacity:0}
+.evolution.play{animation:reveal 1.9s both}
+.evolution.play::before{animation:ripple 1.6s ease-out both}
+.evolution span{color:var(--accent);font-size:12px;letter-spacing:.28em}
+.evolution strong{font-size:clamp(30px,10vw,56px);text-shadow:0 0 27px var(--accent)}
+@keyframes result-in{from{opacity:.15;transform:translateY(12px) scale(.955)}to{opacity:1;transform:none}}
+@keyframes reveal{0%,100%{opacity:0}13%,55%{opacity:1}}
+@keyframes ripple{from{transform:translate(-50%,-50%) scale(.07);opacity:.73}to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  button,.track i,#progress::after{transition:none}
+  button:not(.node):not(:disabled):active{transform:none}
+  .arena::after,.launch:not(:disabled)::after,.node[data-state="available"]::after,
+  .tree-trigger[data-available="true"] .tree-indicator,.result-card,#offline[open],
+  .evolution.play::before,.wave-speed.play{animation:none}
+}
+.rebirth-open{background:none;border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:2px 12px;font-size:11px;cursor:pointer}
+.rebirth-open[data-ready="true"]{background:var(--accent);color:#0b0f1a;font-weight:700}
+</style>
+</head>
+<body>
+<main id="app" class="app">
+  <header class="hud">
+    <div class="mast flex items-center justify-between">
+      <div class="brand flex items-center min-w-0"><i class="mark" aria-hidden="true"></i><h1>星辰造物：弹珠增量</h1></div>
+      <button id="sound" class="sound" type="button" aria-label="音效" aria-pressed="true">♫ 音效开</button>
+    </div>
+    <div class="readings flex items-end justify-between">
+      <div class="min-w-0"><span class="caption">星尘 SD</span><strong id="balance" class="balance mono">0</strong></div>
+      <div class="average"><span class="caption">最近平均波收益</span><strong id="average" class="mono">0 SD</strong></div>
+    </div>
+    <div class="stage-line flex items-center justify-between"><span id="phase" aria-live="polite">混沌原点</span><span id="next"></span></div>
+    <div id="progress" class="track" role="progressbar" aria-label="进化进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+    <div class="stage-line flex items-center justify-between"><button id="rebirth-open" class="rebirth-open" type="button">✦ 星尘重铸</button><span id="rebirth-summary"></span></div>
+  </header>
+
+  <section id="arena" class="arena relative" aria-label="弹珠场">
+    <canvas id="field" aria-hidden="true"></canvas>
+    <div class="field-top flex justify-between"><span id="wave-readout">第 1 波 · 就绪</span><span id="ball-readout" class="mono">0 / 90</span></div>
+    <div class="field-bottom flex" aria-hidden="true"><span id="live-readout">核心倍率 ×0.1</span><span id="reinforcement-readout" hidden></span><span id="flash-readout" hidden>核心闪烁</span></div>
+  </section>
+
+  <section class="controls" aria-label="发射与升级">
+    <div class="fire-row flex">
+      <button id="launch" class="launch" type="button"><span id="launch-name">蓄能发射</span><small id="launch-count">10 颗／波</small></button>
+      <button id="overlap" class="overlap" type="button" hidden>ϟ 追加一波</button>
+    </div>
+    <div class="control-grid grid">
+      <button id="tree-open" class="tree-trigger" type="button" aria-haspopup="dialog">
+        <b><span aria-hidden="true">✦</span> 技能树<i class="tree-indicator" aria-hidden="true"></i></b>
+        <span id="tree-count" class="tree-badge mono"></span>
+      </button>
+      <button id="auto" class="control" type="button" aria-pressed="false" disabled><b id="auto-name">副炮 · 未解锁</b><small id="auto-note">解锁自动发射架</small></button>
+      <button id="burst" class="control burst" type="button"><b>ϟ 引力爆发</b><small id="burst-note">广告 · 引力 +300% · 3 波</small></button>
+      <button id="kit" class="control kit" type="button"><b>✦ 时空急救包</b><small id="kit-note">广告 · 平均波收益 ×10</small></button>
+      <button id="lb-open" class="control" type="button"><b>🏆 排行榜</b><small>星尘指数榜 · 全服排名</small></button>
+    </div>
+  </section>
+  <footer>制作 · 快乐无限</footer>
+</main>
+
+<div id="wave-speed" class="wave-speed mono" role="status" aria-label="当前波次两倍速" hidden>2x</div>
+
+<dialog id="tree" class="tree-dialog" aria-labelledby="tree-title">
+  <div class="tree-wrap grid">
+    <header class="tree-head flex items-center">
+      <h2 id="tree-title">技能树</h2>
+      <strong id="tree-wallet" class="tree-wallet mono"></strong>
+      <button id="tree-close" class="close" type="button" autofocus>关闭</button>
+    </header>
+    <div class="tree-view relative">
+      <div id="tree-scroll" class="tree-scroll" role="region" aria-label="技能星图，可拖动平移或缩放" tabindex="0">
+        <canvas id="tree-lines" aria-hidden="true"></canvas>
+        <div id="tree-grid" class="tree-grid"></div>
+      </div>
+      <div class="tree-zoom">
+        <button id="zoom-out" type="button" aria-label="缩小">−</button>
+        <button id="zoom-center" type="button">居中</button>
+        <button id="zoom-in" type="button" aria-label="放大">+</button>
+      </div>
+    </div>
+    <section id="skill-detail" class="skill-detail grid" aria-live="polite" hidden>
+      <div class="min-w-0">
+        <span id="skill-type" class="caption"></span>
+        <h3 id="skill-name"></h3>
+        <p id="skill-effect"></p>
+        <p id="skill-next" hidden></p>
+        <strong id="skill-cost" class="mono"></strong>
+        <p id="skill-status" hidden></p>
+      </div>
+      <button id="buy-skill" class="buy-skill" type="button">解锁</button>
+    </section>
+  </div>
+</dialog>
+
+<div id="settlement" class="settlement" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+  <div class="result-card">
+    <h2 id="result-title"></h2>
+    <dl>
+      <div class="result-line"><dt>碰撞次数</dt><dd id="result-collisions" class="mono"></dd></div>
+      <div class="result-line"><dt>连击倍率</dt><dd id="result-combo" class="mono"></dd></div>
+      <div class="result-line"><dt>核心伤害</dt><dd id="result-damage" class="mono"></dd></div>
+      <div class="result-line"><dt>钉子收益</dt><dd id="result-peg-reward" class="mono"></dd></div>
+      <div class="result-line"><dt>终结一击</dt><dd id="result-last" class="mono"></dd></div>
+      <div id="result-reinforcements" class="result-line" hidden><dt>援军入场</dt><dd id="result-reinforcement-count" class="mono"></dd></div>
+      <div id="result-lucky" class="result-line" hidden><dt>幸运星尘</dt><dd class="mono critical">暴击 ×2</dd></div>
+      <div id="result-golden" class="result-line" hidden><dt>黄金波次</dt><dd id="result-golden-value" class="mono critical"></dd></div>
+      <div id="result-ignited" class="result-line" hidden><dt>混沌奇点</dt><dd id="result-ignition-value" class="mono critical"></dd></div>
+      <div id="result-compound" class="result-line" hidden><dt>复利星尘</dt><dd id="result-compound-value" class="mono"></dd></div>
+    </dl>
+    <div class="result-pay"><span class="caption">待领取星尘</span><strong id="result-reward" class="mono"></strong></div>
+    <div class="actions result-actions grid">
+      <button id="result-double" class="primary" type="button" hidden>看广告四倍</button>
+      <button id="result-claim" type="button">直接领取</button>
+    </div>
+  </div>
+</div>
+
+<div id="evolution" class="evolution" aria-hidden="true"><span id="evolution-label">宇宙跃迁</span><strong id="evolution-name"></strong></div>
+
+<dialog id="offline" class="reward-dialog" aria-labelledby="offline-title">
+  <h2 id="offline-title">离线星尘</h2>
+  <p id="offline-note"></p>
+  <div class="actions grid">
+    <button id="claim" type="button"><span id="claim-label">领取</span><b id="claim-value" class="mono"></b></button>
+    <button id="double" class="primary" type="button">广告 · 四倍领取<b id="double-value" class="mono"></b></button>
+  </div>
+</dialog>
+
+<dialog id="ad" class="reward-dialog" aria-labelledby="ad-title">
+  <h2 id="ad-title">模拟激励广告</h2>
+  <p id="ad-reward"></p>
+  <div id="ad-count" class="ad-count mono" role="timer">3</div>
+  <div class="track" aria-hidden="true"><i id="ad-bar"></i></div>
+  <button id="ad-cancel" class="cancel w-full" type="button">取消</button>
+</dialog>
+
+
+<dialog id="rebirth" class="reward-dialog" aria-labelledby="rebirth-title">
+  <h2 id="rebirth-title">星尘重铸</h2>
+  <p id="rebirth-note"></p>
+  <div class="actions grid">
+    <button id="rebirth-confirm" class="primary" type="button">确认重铸</button>
+    <button id="rebirth-close" type="button">取消</button>
+  </div>
+</dialog>
+
+<dialog id="skillup" class="reward-dialog" aria-labelledby="skillup-title">
+  <h2 id="skillup-title">技能跃升</h2>
+  <p id="skillup-note"></p>
+  <div class="actions grid">
+    <button id="skillup-watch" class="primary" type="button">看广告 · 免费升一级</button>
+    <button id="skillup-skip" type="button">跳过</button>
+  </div>
+</dialog>
+
+<dialog id="lb" class="reward-dialog" aria-labelledby="lb-title">
+  <h2 id="lb-title">星尘指数榜</h2>
+  <p id="lb-note"></p>
+  <div class="actions grid">
+    <button id="lb-close" type="button">关闭</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const app = $('app'), canvas = $('field'), ctx = canvas.getContext('2d');
+  const tree = $('tree'), treeScroll = $('tree-scroll'), treeGrid = $('tree-grid'), treeLines = $('tree-lines');
+  const lines = treeLines.getContext('2d');
+  const resultPanel = $('settlement'), offline = $('offline'), ad = $('ad'), rebirth = $('rebirth');
+  const skillup = $('skillup'), lbDialog = $('lb');
+  const resultAdButton = $('result-double'), speedNotice = $('wave-speed');
+  const progress = $('progress'), progressFill = progress.firstElementChild;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const rewardFrames = new WeakMap();
+  let comboAnimation = null;
+
+  const KEY = 'stardust_pinball_save2', LEGACY_KEY = 'stardust_pinball_save', SAVE_VERSION = 7;
+  const IDLE = 'IDLE', SHOOTING = 'SHOOTING', BOUNCING = 'BOUNCING', SETTLEMENT = 'SETTLEMENT';
+  const W = 420, H = 500, WALL = 14, STEP = 1 / 120, TAU = 2 * Math.PI;
+  const EPSILON = 1e-7, SEPARATION = .035;
+  const BALL_LIMIT = 90, STAR_COUNT = 40, FX_LIMIT = 80, MAX_LEVEL = 10;
+  const BASE_SHOTS = 10, SHOT_INTERVAL = .073, SHOT_SPEED = 330, MAX_SPEED = 490;
+  const WAVE_SPEEDUP_MS = 16_000, WAVE_TIMEOUT_MS = 40_000, WAVE_SPEED = 2;
+  const SWING_PERIOD = 2.4, SWING_AMPLITUDE = Math.PI / 3;
+  const CORE_RADIUS = 30, HIT_CRITICAL = 2;
+  const BASE_DAMAGE = 28, BASE_COMBO = .05, PEG_REWARD_RATE = .02;
+  const BURST_WAVES = 3, BURST_GRAVITY = 4, FLASH_PERIOD = 3.8, FLASH_WINDOW = .46;
+  const SIDE_SPACING = .075, SIDE_SAMPLE_SECONDS = 60;
+  const DAILY_KITS = 5, AD_MS = 3000, OFFLINE_SECONDS = 8 * 3600, AVG_WINDOW = 8;
+  const INCOME_RATE = .5, REWARD_AD_MULTIPLIER = 4;
+  const REBIRTH_THRESHOLD = 5e11, CRYSTAL_BONUS = .10;
+  const SKILL_PRICE_FACTORS = [1, 6, 25, 120, 600, 3000, 15000, 75000, 375000];
+  const MONEY_LIMIT = 1e120, MIN_INTERVAL_FACTOR = .20;
+  const FIRST_RING = 142, RING_STEP = 112, MIN_ZOOM = .34, MAX_ZOOM = 2;
+  const DEG = Math.PI / 180;
+
+  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  const random = (low, high) => low + Math.random() * (high - low);
+  const range = (value, fallback = 0, max = MONEY_LIMIT) =>
+    Number.isFinite(value) && value >= 0 ? Math.min(value, max) : fallback;
+  const integer = (value, max = Number.MAX_SAFE_INTEGER) => Math.floor(range(value, 0, max));
+  const money = value => clamp(value || 0, 0, MONEY_LIMIT);
+  const rebirthBonus = crystals => CRYSTAL_BONUS * crystals;
+  const netIncome = amount => money(amount) * INCOME_RATE * (1 + rebirthBonus(state.rebirthCrystals));
+  const num = (value, digits = 2) => String(Number(value.toFixed(digits)));
+  const pct = value => `${num(value * 100)}%`;
+
+  const phases = [
+    {at:0, name:'混沌原点', accent:'#82f1d6', sky:['#243241','#121b2b','#070c16'], glow:'#9bb9ce', dust:'#d9edf8'},
+    {at:2e5, name:'恒星初生', accent:'#ffb17a', sky:['#561e28','#28141f','#0b0b16'], glow:'#ff673c', dust:'#ffd2a5', feat:'盘面进化 · 加速环 ×2'},
+    {at:2e8, name:'星系旋臂', accent:'#b9aaff', sky:['#38255d','#181833','#080a18'], glow:'#8564ff', dust:'#cac1ff', feat:'盘面进化 · 传送门'},
+    {at:5e11, name:'星际文明', accent:'#70e8ff', sky:['#163d52','#111f36','#07111d'], glow:'#2ad3f4', dust:'#b4efff', feat:'盘面进化 · 移动倍率板'},
+    {at:2e15, name:'宇宙大成', accent:'#f6aaff', sky:['#542981','#291b45','#100e24'], glow:'#e078ff', dust:'#ffd8fc', feat:'盘面进化 · 星核护盾 ×2'},
+    {at:3e17, name:'暗物质深海', accent:'#8eacff', sky:['#152f72','#111a43','#050a20'], glow:'#547aff', dust:'#d7e4ff', feat:'盘面进化 · 传送门 ×2'},
+    {at:1e19, name:'星渊文明群', accent:'#d4f783', sky:['#384e1b','#1b2a18','#08130e'], glow:'#a9e54d', dust:'#edffc4', feat:'盘面进化 · 倍率板 ×2'},
+    {at:5e20, name:'多元宇宙', accent:'#ff88ac', sky:['#68183c','#39132d','#150919'], glow:'#ff4d91', dust:'#ffd6e4', feat:'盘面进化 · 护盾与加速环增援'},
+    {at:2e22, name:'造物主王座', accent:'#ffe784', sky:['#635023','#302015','#120c09'], glow:'#ffd05e', dust:'#fff2c8', feat:'盘面全进化'}
+  ];
+
+  const branches = {
+    ROOT:{name:'起点', color:'#a4ffe4', angle:0},
+    A:{name:'弹射物理', color:'#ffd184', angle:180},
+    B:{name:'核心', color:'#78e7ff', angle:-135},
+    C:{name:'自动', color:'#a6beff', angle:-45},
+    D:{name:'星尘经济', color:'#ffd994', angle:0},
+    E:{name:'交汇', color:'#dcb0ff', angle:-90},
+    F:{name:'星尘援军', color:'#89efcc', angle:90}
+  };
+
+  const stat = (base, kind = 'scale', cap = Infinity) => ({base, kind, cap});
+  function skill(id, name, glyph, prerequisites, cost, type, depth, stats, describe, turn = 0) {
+    const branch = id === 'ROOT' ? 'ROOT' : id[0];
+    const angle = (branches[branch].angle + turn) * DEG;
+    const radius = depth ? FIRST_RING + (depth - 1) * RING_STEP : 0;
+    return {id, name, glyph, prerequisites, cost:cost * 2 * (SKILL_PRICE_FACTORS[depth] ?? 1), type, branch, stats, describe,
+      x:radius * Math.cos(angle), y:radius * Math.sin(angle), level:0, values:null};
+  }
+
+  const SKILLS = {
+    ROOT:skill('ROOT','星尘之源','✦',[],0,'机制',0,{},()=>'初始解锁，所有分支从这里生长。'),
+    A1:skill('A1','钛金弹头','◆',['ROOT'],100,'数值',1,{damage:stat(.50)},
+      v=>`弹珠基础伤害 +${pct(v.damage)}。`),
+    A2:skill('A2','动能保留','↻',['A1'],1e4,'机制',2,{retention:stat(.30,'scale',1)},
+      v=>`撞击墙壁或钉子时，速度衰减降低 ${pct(v.retention)}。`),
+    A6:skill('A6','强力弹射','➤',['A1'],2e3,'数值',2,{speed:stat(.15),damage:stat(.25)},
+      v=>`发射初速 +${pct(v.speed)}，单球伤害 +${pct(v.damage)}。`,-26),
+    A3:skill('A3','弹珠分裂','⠿',['A2'],1e6,'机制',3,{splits:stat(5,'count')},
+      v=>`每波前 ${v.splits} 颗弹珠各分裂出一颗，基础波次共 ${BASE_SHOTS + v.splits} 颗。`),
+    A7:skill('A7','双子星','✧',['A3'],5e7,'机制',4,{count:stat(2,'count'),damage:stat(.60)},
+      v=>`每波第一颗弹珠额外分裂出 ${v.count} 颗小球，各造成普通弹珠 ${pct(v.damage)} 的伤害。`,-16),
+    A4:skill('A4','终极动能场','✷',['A3'],1e9,'数值',4,{speed:stat(1)},
+      v=>`弹珠速度上限 +${pct(v.speed)}，碰撞伤害随撞击速度线性提升。`),
+    A8:skill('A8','超光速弹头','⚡',['A4'],5e10,'机制',5,{chance:stat(.20,'chance')},
+      v=>`暴击率增加当前球速与最高球速之比的 ${pct(v.chance)}，暴击伤害 ×${HIT_CRITICAL}。`),
+    A9:skill('A9','湮灭弹头','✸',['A8'],2e11,'数值',6,{damage:stat(1)},
+      v=>`全部弹珠伤害 +${pct(v.damage)}。`),
+    A10:skill('A10','奇点弹丸','⬢',['A9'],8e11,'机制',7,{size:stat(2,'multiplier'),damage:stat(5,'multiplier')},
+      v=>`每波第一颗弹珠尺寸 ×${num(v.size)}，伤害 ×${num(v.damage)}。`),
+
+    B1:skill('B1','磁场共振','◎',['ROOT'],500,'数值',1,{radius:stat(.20)},
+      v=>`中央核心的引力范围 +${pct(v.radius)}。`),
+    B5:skill('B5','核心扩张','◉',['B1'],3e3,'数值',2,{radius:stat(.15)},
+      v=>`中央核心半径 +${pct(v.radius)}。`,26),
+    B2:skill('B2','核心引力井','⊛',['B1'],5e4,'机制',2,{damage:stat(1.5,'multiplier')},
+      v=>`弹珠穿过引力井时加速，下一次撞击核心的伤害 ×${num(v.damage)}。`),
+    B6:skill('B6','事件视界','◌',['B2'],3e7,'机制',3,{seconds:stat(2)},
+      v=>`进入引力井时，弹珠寿命延长 ${num(v.seconds)} 秒，每颗球触发一次。`,-16),
+    B7:skill('B7','长效轨道','⌛',['B2'],2e6,'数值',3,{seconds:stat(2)},
+      v=>`所有弹珠的存活时间延长 ${num(v.seconds)} 秒。`,17),
+    B3:skill('B3','钉子爆炸','✹',['B2'],5e6,'机制',3,{chance:stat(.15,'chance')},
+      v=>`撞击钉子有 ${pct(v.chance)} 概率爆炸，对核心造成溅射伤害。`),
+    B4:skill('B4','超质量奇点','◉',['B3'],1e10,'数值',4,{reward:stat(5,'multiplier')},
+      v=>`核心基础星尘产出 ×${num(v.reward)}。`),
+    B8:skill('B8','视界扩张','◍',['B4'],4e10,'数值',5,{radius:stat(.25),gravity:stat(.30)},
+      v=>`中央核心半径 +${pct(v.radius)}，引力 +${pct(v.gravity)}。`),
+    B9:skill('B9','宇宙之心','✺',['B8'],1.5e11,'数值',6,{reward:stat(2,'multiplier')},
+      v=>`核心全部产出 ×${num(v.reward)}。`),
+
+    C1:skill('C1','自动发射架','⏵',['ROOT'],1e3,'机制',1,{interval:stat(3,'fixed'),damage:stat(1,'multiplier')},
+      v=>`解锁独立副炮，基础间隔 ${v.interval} 秒，每次发射一颗，副炮基础伤害 ×${num(v.damage)}，撞击即时入账。`),
+    C6:skill('C6','智能节奏','»',['C1'],2e4,'数值',2,{reduction:stat(.20,'reduction'),damage:stat(.25)},
+      v=>`副炮发射间隔缩短 ${pct(v.reduction)}，副炮弹伤害 +${pct(v.damage)}。`,-23),
+    C2:skill('C2','快速填装','»',['C1'],1e5,'数值',2,{reduction:stat(.30,'reduction')},
+      v=>`副炮发射间隔缩短 ${pct(v.reduction)}。`),
+    C3:skill('C3','弹珠回收','⟳',['C2'],1e7,'机制',3,{normal:stat(20,'fixed'),damage:stat(2,'multiplier')},
+      v=>`副炮每发射 ${v.normal} 颗普通弹，下一颗为强化弹，伤害 ×${num(v.damage)}。`),
+    C7:skill('C7','过载协议','ϟ',['C3'],8e8,'机制',4,{every:stat(30,'fixed'),count:stat(3,'count')},
+      v=>`副炮每发射 ${v.every} 颗弹珠，触发一次额外的 ${v.count} 连发。`,20),
+    C4:skill('C4','永动星链','∞',['C3'],5e9,'数值',4,{efficiency:stat(.90)},
+      v=>`副炮离线收益效率提升至 ${pct(v.efficiency)}。`),
+    C8:skill('C8','双联装副炮','⫶',['C4'],3e10,'机制',5,{count:stat(2,'count')},
+      v=>`副炮每次常规发射连发 ${v.count} 颗。`),
+    C9:skill('C9','副炮主脑','⊞',['C8'],1.2e11,'数值',6,{damage:stat(1.50),reduction:stat(.20,'reduction')},
+      v=>`副炮弹伤害 +${pct(v.damage)}，发射间隔再缩短 ${pct(v.reduction)}。`),
+
+    D1:skill('D1','幸运星尘','✧',['ROOT'],200,'数值',1,{chance:stat(.10,'chance')},
+      v=>`每波结算有 ${pct(v.chance)} 概率获得双倍星尘。`),
+    D5:skill('D5','星尘虹吸','◇',['D1'],3e3,'数值',2,{reward:stat(.20)},
+      v=>`所有撞击产生的星尘 +${pct(v.reward)}。`,23),
+    D2:skill('D2','连击增幅','×',['D1'],2e4,'数值',2,{combo:stat(.10)},
+      v=>`每满一组 10 次碰撞，该组每次碰撞的连击加成提升至 ×${num(v.combo,4)}。`),
+    D3:skill('D3','结算暴击强化','✦',['D2'],2e6,'机制',3,{limit:stat(15,'multiplier')},
+      v=>`终结一击的暴击倍率上限提升至 ×${num(v.limit)}。`),
+    D6:skill('D6','黄金波次','✺',['D3'],6e8,'机制',4,{every:stat(8,'fixed'),reward:stat(3,'multiplier')},
+      v=>`每第 ${v.every} 波为黄金波，整波产出 ×${num(v.reward)}。`,23),
+    D4:skill('D4','造物主降临','♢',['D3'],2e10,'数值',4,{reward:stat(10,'multiplier')},
+      v=>`所有星尘产出最终 ×${num(v.reward)}。`),
+    D7:skill('D7','复利星尘','⟲',['D4'],3e11,'机制',5,{share:stat(.20)},
+      v=>`每波结算额外获得最近平均波收益的 ${pct(v.share)}。`),
+    D8:skill('D8','点金造物主','✶',['D7'],9e11,'机制',6,{every:stat(4,'fixed'),reward:stat(5,'multiplier')},
+      v=>`每第 ${v.every} 波为黄金波，黄金波产出 ×${num(v.reward)}。`),
+
+    E1:skill('E1','动能转换器','⇄',['A2'],3e6,'机制',5,{reward:stat(.05)},
+      v=>`每次撞击额外产生等于撞击球速 ×${num(v.reward,4)} 的星尘。`,-18),
+    E2:skill('E2','双生核心','⊙',['B2'],8e6,'机制',5,{share:stat(.30)},
+      v=>`生成较小的副核心，同等条件下产出为主核心的 ${pct(v.share)}。`,15),
+    E3:skill('E3','混沌弹跳','↯',['A3'],2e8,'机制',7,{speed:stat(1.35,'multiplier')},
+      v=>`每颗弹珠首次撞钉时，朝随机的外弹方向弹射，球速 ×${num(v.speed)}。`,-47),
+    E4:skill('E4','时间膨胀','◷',['B3'],2e8,'机制',6,{threshold:stat(25,'fixed'),slow:stat(.30,'reduction')},
+      v=>`场上超过 ${v.threshold} 颗球时，场内时间流速降低 ${pct(v.slow)}，弹珠寿命消耗也随之放缓。`,-4),
+    E5:skill('E5','混沌奇点','✵',['E3','E4'],5e10,'机制',7,{hits:stat(100,'fixed'),reward:stat(1.5,'multiplier')},
+      v=>`单波碰撞达到 ${v.hits} 次时引爆，结算收益 ×${num(v.reward)}。`),
+    E6:skill('E6','奇点共鸣','✷',['E5'],2e11,'数值',8,{reward:stat(3,'multiplier')},
+      v=>`全部星尘产出 ×${num(v.reward)}。`),
+
+    F1:skill('F1','轨道援军','☄',['ROOT'],2e3,'机制',1,{interval:stat(20,'fixed'),count:stat(1,'count')},
+      v=>`累计 ${v.interval} 秒主波弹射时间后，从场外呼入 ${v.count} 颗普通伤害的援军球。`),
+    F2:skill('F2','加密呼叫','⊕',['F1'],2e4,'数值',2,{reduction:stat(.20,'reduction')},
+      v=>`援军呼叫间隔缩短 ${pct(v.reduction)}。`),
+    F3:skill('F3','双星伴飞','✧',['F1'],3e4,'数值',2,{count:stat(1,'count')},
+      v=>`每次呼叫额外进入 ${v.count} 颗援军球。`,-26),
+    F4:skill('F4','快速通道','⇥',['F2'],3e5,'数值',3,{reduction:stat(.25,'reduction')},
+      v=>`援军呼叫间隔再缩短 ${pct(v.reduction)}。`),
+    F5:skill('F5','三星齐至','⁂',['F3'],5e5,'数值',3,{count:stat(1,'count')},
+      v=>`每次呼叫再增加 ${v.count} 颗援军球。`,-26),
+    F6:skill('F6','援军精英','★',['F4'],5e6,'机制',4,{damage:stat(3,'multiplier')},
+      v=>`援军球化为金色精英球，基础伤害 ×${num(v.damage)}，撞击核心必定双倍暴击。`),
+    F7:skill('F7','流星雨','✵',['F6'],5e7,'机制',5,{every:stat(5,'fixed'),count:stat(3,'multiplier')},
+      v=>`每第 ${v.every} 次呼叫触发流星雨，呼入平时 ${num(v.count)} 倍数量的援军球，取整。`),
+    F8:skill('F8','援军舰队','✥',['F7'],2e8,'数值',6,{count:stat(2,'count')},
+      v=>`每次呼叫额外增加 ${v.count} 颗援军球。`),
+    F9:skill('F9','星门','⟐',['F8'],8e8,'机制',7,{speed:stat(1,'multiplier')},
+      v=>`援军从核心上方星门直接落入引力区，入场速度 ×${num(v.speed)}。`)
+  };
+
+  function scaleEffect({base, kind, cap}, level) {
+    const steps = level - 1;
+    switch (kind) {
+      case 'fixed': return base;
+      case 'count': return base + Math.floor(steps / 2);
+      case 'chance': return Math.min(.40, base + .015 * steps);
+      case 'multiplier': return base + .10 * steps;
+      case 'reduction': return Math.min(.80, base * 1.25 ** steps);
+      default: return Math.min(cap, base * 1.25 ** steps);
+    }
+  }
+
+  function valuesAt(node, level) {
+    const values = {};
+    for (const [key, parameter] of Object.entries(node.stats)) values[key] = scaleEffect(parameter, level);
+    return values;
+  }
+
+  const skills = Object.values(SKILLS);
+  for (const node of skills) {
+    for (const parameter of Object.values(node.stats)) {
+      switch (parameter.kind) {
+        case 'scale': parameter.base *= .6; break;
+        case 'multiplier': parameter.base = 1 + (parameter.base - 1) * .5; break;
+        case 'reduction': parameter.base *= .7; break;
+      }
+    }
+  }
+
+  // 起点始终解锁，无需购买技能等级。
+  const skillLevel = node => node.id === 'ROOT' ? 1 : node.level;
+  const has = id => skillLevel(SKILLS[id]) > 0;
+  const effect = (id, key, fallback = 0) => has(id) ? SKILLS[id].values[key] : fallback;
+  const prerequisitesMet = node => node.prerequisites.every(has);
+  const visible = node => has(node.id) || node.prerequisites.some(has);
+  const productionMultiplier = () => effect('D4','reward',1) * effect('E6','reward',1);
+  const impactMultiplier = () => 1 + effect('D5','reward');
+  const offlineEfficiency = () => effect('C4','efficiency',.50);
+  const maxBallSpeed = () => MAX_SPEED * (1 + effect('A4','speed'));
+  const reinforcementInterval = () => SKILLS.F1.values.interval *
+    Math.max(MIN_INTERVAL_FACTOR, (1 - effect('F2','reduction')) * (1 - effect('F4','reduction')));
+  const reinforcementCount = () => effect('F1','count',1) + effect('F3','count') + effect('F5','count') + effect('F8','count');
+  const launchCount = () => BASE_SHOTS + effect('A3','splits') + effect('A7','count');
+  const sideInterval = () => SKILLS.C1.values.interval * Math.max(MIN_INTERVAL_FACTOR,
+    (1 - effect('C2','reduction')) * (1 - effect('C6','reduction')) * (1 - effect('C9','reduction')));
+  const goldEffect = () => has('D8') ? SKILLS.D8.values : has('D6') ? SKILLS.D6.values : null;
+  const isGolden = number => {
+    const gold = goldEffect();
+    return Boolean(gold && number % gold.every === 0);
+  };
+
+  const units = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi'];
+  function fmt(amount) {
+    let value = range(amount), unit = 0;
+    while (value >= 1000 && unit < units.length - 1) {
+      value /= 1000;
+      unit++;
+    }
+    if (value >= 1000) return amount.toExponential(2).replace('e+', 'e');
+    const rounded = Number(value.toFixed(value < 10 ? 2 : value < 100 ? 1 : 0));
+    if (rounded === 1000 && unit < units.length - 1) return `1${units[unit + 1]}`;
+    return !rounded && value > 0 ? '<0.01' : `${rounded}${units[unit]}`;
+  }
+
+  function readSave(key) {
+    try {
+      const data = JSON.parse(localStorage.getItem(key));
+      return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+    } catch {
+      return null;
+    }
+  }
+
+  const start = Date.now(), stored = readSave(KEY), legacy = stored ? null : readSave(LEGACY_KEY);
+  const source = stored || legacy || {};
+  const saveVersion = integer(stored?.version);
+  // 副炮计数和两种待领取收益从第 6 版起使用当前字段。
+  const currentSave = saveVersion >= 6;
+  const savedSkills = new Set(Array.isArray(source.unlockedSkills) ? source.unlockedSkills : []);
+  if (legacy && range(legacy.levels?.[3]) >= 1) savedSkills.add('C1');
+  const skillLevels = {};
+  for (const node of skills) {
+    if (node.id !== 'ROOT' && savedSkills.has(node.id) && prerequisitesMet(node)) {
+      node.level = Math.max(1, integer(source.skillLevels?.[node.id], MAX_LEVEL));
+      skillLevels[node.id] = node.level;
+    }
+    node.values = valuesAt(node, node.level || 1);
+  }
+
+  function storedResults() {
+    if (!Array.isArray(stored?.results)) return [];
+    const maxLastHit = 15.9; // 兼容旧版已经结算的暴击倍率。
+    return stored.results.slice(0, 2).filter(item => item && integer(item.number) > 0).map(item => ({
+      number:integer(item.number),
+      collisions:integer(item.collisions),
+      combo:Math.max(1, range(item.combo, 1)),
+      damage:range(item.damage),
+      pegReward:range(item.pegReward),
+      lastHit:clamp(range(item.lastHit, 1), 1, maxLastHit),
+      lucky:item.lucky === true,
+      reinforced:item.reinforced === true,
+      overload:item.overload === true,
+      golden:item.golden === true,
+      goldenMultiplier:Math.max(1, range(item.goldenMultiplier, 3)),
+      ignited:item.ignited === true,
+      ignitionMultiplier:Math.max(1, range(item.ignitionMultiplier, 1.5)),
+      reinforcements:integer(item.reinforcements),
+      compound:range(item.compound),
+      reward:range(item.reward)
+    }));
+  }
+
+  const recent = Array.isArray(stored?.recentWaves) ?
+    stored.recentWaves.slice(-AVG_WINDOW).filter(value => Number.isFinite(value) && value >= 0).map(value => range(value)) : [];
+  if (!recent.length && range(stored?.avgWave) > 0) recent.push(range(stored.avgWave) / productionMultiplier());
+
+  const state = {
+    version:SAVE_VERSION,
+    sd:range(source.sd),
+    total:Math.max(range(source.total), range(source.sd)),
+    phase:integer(source.phase, phases.length - 1),
+    rebirthCrystals:integer(source.rebirthCrystals, MONEY_LIMIT),
+    rebirthCount:integer(source.rebirthCount),
+    lifetimeTotal:Math.max(range(source.lifetimeTotal), range(source.total)),
+    lastAdPopupWave:integer(source.lastAdPopupWave),
+    lbSubmitted:integer(source.lbSubmitted),
+    unlockedSkills:skills.filter(node => has(node.id)).map(node => node.id),
+    skillLevels,
+    avgWave:0,
+    recentWaves:recent,
+    waveNumber:integer(stored?.waveNumber),
+    results:storedResults(),
+    sideEnabled:(saveVersion >= 7 || has('C1')) && typeof stored?.sideEnabled === 'boolean' ?
+      stored.sideEnabled : !has('C1') || stored?.auto !== false,
+    sideRecycle:has('C3') ? (currentSave ? integer(stored.sideRecycle, SKILLS.C3.values.normal) :
+      integer(stored?.reinforcedReady) ? SKILLS.C3.values.normal : 4 * integer(stored?.recycleCount, 4)) : 0,
+    sideOverload:has('C7') ? (currentSave ? integer(stored.sideOverload, SKILLS.C7.values.every - 1) :
+      3 * integer(stored?.overloadCount, 9)) : 0,
+    sideBurst:has('C7') ? (currentSave ? integer(stored.sideBurst, SKILLS.C7.values.count) :
+      integer(stored?.overloadLeft, 3)) : 0,
+    sideSeconds:range(stored?.sideSeconds, 0, SIDE_SAMPLE_SECONDS),
+    sideIncome:range(stored?.sideIncome),
+    reinforceClock:range(stored?.reinforceClock, 0, SKILLS.F1.values.interval),
+    reinforceCycle:integer(stored?.reinforceCycle, SKILLS.F7.values.every - 1),
+    reinforcePending:integer(stored?.reinforcePending, BALL_LIMIT),
+    burstLeft:legacy && range(legacy.boostUntil) > start ? BURST_WAVES : integer(stored?.burstLeft, BURST_WAVES),
+    kitDay:typeof source.kitDay === 'string' ? source.kitDay : '',
+    kits:integer(source.kits, DAILY_KITS),
+    pending:currentSave ? range(stored.pending) : 0,
+    offlineCarry:currentSave ? range(stored.offlineCarry) : stored ? range(stored.pending) : range(legacy?.pending) * .5,
+    sound:source.sound !== false,
+    savedAt:Math.min(start, range(source.savedAt, start) || start)
+  };
+
+  for (const result of state.results) state.waveNumber = Math.max(state.waveNumber, result.number);
+  const openingThresholds = legacy ? [0, 1e4, 1e7, 1e10, 1e13] :
+    stored && !Number.isFinite(stored.phase) ? [0, 7e4, 7e7, 7e10, 7e13] : [];
+  while (state.phase + 1 < phases.length &&
+      state.total >= (openingThresholds[state.phase + 1] ?? phases[state.phase + 1].at)) state.phase++;
+
+  let paused = document.hidden, adPlaying = false;
+  let waveState = state.results.length ? SETTLEMENT : IDLE;
+  let waveClock = 0, waveClockAt = performance.now(), waveClockRunning = !paused;
+  let simTime = 0, flashOrigin = -random(0, FLASH_PERIOD), returnFocus = null, offlineReport = null;
+  let sideWait = sideInterval(), sideSpacing = 0, sideVolley = 0;
+  let lastFrame = 0, accumulator = 0, nextPaint = 0;
+  let pulse = 0, shakeUntil = 0, shakeReady = 0, shakePower = 0;
+  let fit = 1, offsetX = 0, offsetY = 0, sky = null;
+  let audio = null, soundOutput = null, lastTone = -10, lastSideShot = -10, lastVibration = -Infinity;
+
+  const balls = [], waves = [], effects = [];
+  const core = {x:W / 2, y:224, r:CORE_RADIUS};
+  const twin = {x:286, y:226, r:18};
+  const turret = {x:W / 2, y:WALL + 25, barrel:24, phase:0, since:performance.now(), rate:1, flash:0};
+  const sideTurret = {x:W / 2 + 55, y:WALL + 26, barrel:16, phase:.8, since:performance.now(), rate:1, flash:0};
+
+  const pegLayout = [
+    [62,95],[121,105],[299,105],[358,95],
+    [88,149],[151,151],[271,151],[332,149],
+    [45,202],[107,205],[333,200],[375,199],
+    [70,258],[130,258],[338,262],[374,261],
+    [46,318],[108,319],[310,325],[374,316],
+    [85,383],[152,411],[268,411],[335,383]
+  ];
+  const pegs = pegLayout.map(([x,y], i) => ({x, y, r:6 + (i % 3) * .7, lit:0}));
+  const featurePegs = [
+    {kind:'mover', baseX:210, y:172, amp:50, sp:.9, ph:0, r:9, lit:0, rewardMult:3, minPhase:3},
+    {kind:'mover', baseX:210, y:332, amp:50, sp:.7, ph:2.1, r:9, lit:0, rewardMult:3, minPhase:6},
+    {kind:'shield', homeX:210, homeY:118, x:210, y:118, r:11, lit:0, rewardMult:2, hp:6, maxHp:6, dead:false, minPhase:4},
+    {kind:'shield', homeX:148, homeY:292, x:148, y:292, r:11, lit:0, rewardMult:2, hp:6, maxHp:6, dead:false, minPhase:4},
+    {kind:'shield', homeX:272, homeY:292, x:272, y:292, r:11, lit:0, rewardMult:2, hp:6, maxHp:6, dead:false, minPhase:7}
+  ];
+  let rings = [], portals = [];
+  function rebuildZones() {
+    rings = []; portals = [];
+    if (state.phase >= 1) rings.push({x:118, y:232, r:27}, {x:302, y:232, r:27});
+    if (state.phase >= 7) rings.push({x:210, y:150, r:27}, {x:210, y:330, r:27});
+    if (state.phase >= 2) portals.push({ax:66, ay:118, bx:354, by:332, r:13});
+    if (state.phase >= 5) portals.push({ax:354, ay:118, bx:66, by:332, r:13});
+  }
+  const colliders = [];
+  const wells = Array.from({length:3}, () => ({x:0, y:0, r:24}));
+  const gateY = () => core.y - Math.max(68, core.r + 28);
+
+  function placeCollider(circle, homeX, homeY, clearance, minY) {
+    for (const padding of [clearance, 9, SEPARATION * 2]) {
+      const edge = WALL + circle.r + padding;
+      const top = Math.max(minY, edge);
+      const fits = (x, y) => colliders.every(other => {
+        const gap = circle.r + other.r + padding;
+        return (x - other.x) ** 2 + (y - other.y) ** 2 >= gap ** 2;
+      });
+      if (homeX >= edge && homeX <= W - edge && homeY >= top && homeY <= H - edge && fits(homeX, homeY)) {
+        circle.x = homeX;
+        circle.y = homeY;
+        return;
+      }
+
+      let best = Infinity, bestX = homeX, bestY = homeY;
+      for (let y = top; y <= H - edge; y += 5) {
+        for (let x = edge; x <= W - edge; x += 5) {
+          const distance = (x - homeX) ** 2 + (y - homeY) ** 2;
+          if (distance < best && fits(x, y)) {
+            best = distance;
+            bestX = x;
+            bestY = y;
+          }
+        }
+      }
+      if (Number.isFinite(best)) {
+        circle.x = bestX;
+        circle.y = bestY;
+        return;
+      }
+    }
+  }
+
+  function refreshGeometry() {
+    core.r = CORE_RADIUS * (1 + effect('B5','radius') + effect('B8','radius'));
+    const clearance = 2 * 4.45 * effect('A10','size',1) + 2 * SEPARATION;
+    colliders.length = 0;
+    colliders.push(core);
+    if (has('E2')) {
+      placeCollider(twin, 286, 226, clearance, 95);
+      colliders.push(twin);
+    }
+    for (let i = 0; i < pegs.length; i++) {
+      const peg = pegs[i], [x,y] = pegLayout[i];
+      placeCollider(peg, x, y, clearance, 83);
+      colliders.push(peg);
+    }
+    rebuildZones();
+    for (const peg of featurePegs) {
+      peg.active = state.phase >= peg.minPhase && !peg.dead;
+      if (!peg.active) continue;
+      if (peg.kind === 'shield') placeCollider(peg, peg.homeX, peg.homeY, clearance, 83);
+      colliders.push(peg);
+    }
+    for (let i = 0; i < wells.length; i++) {
+      const well = wells[i], angle = Math.PI / 2 + i * TAU / 3;
+      const distance = Math.max(65, core.r + well.r + 4);
+      well.x = core.x + distance * Math.cos(angle);
+      well.y = core.y + distance * Math.sin(angle);
+    }
+  }
+
+  function save() {
+    if (!paused) state.savedAt = Date.now();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch {}
+  }
+
+  function refreshAverage() {
+    const sum = state.recentWaves.reduce((total, amount) => total + amount, 0);
+    state.avgWave = state.recentWaves.length ? netIncome(sum / state.recentWaves.length * productionMultiplier()) : 0;
+  }
+
+  function resetDay(now) {
+    const date = new Date(now);
+    const day = `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
+    if (day === state.kitDay) return;
+    state.kitDay = day;
+    state.kits = 0;
+  }
+
+  function estimateSideDps() {
+    if (!state.sideEnabled || !has('C1')) return 0;
+    const speed = Math.min(maxBallSpeed(), SHOT_SPEED * (1 + effect('A6','speed')));
+    const damage = ballDamage({secondary:true, damageScale:1}, speed);
+    const recovery = 1 + (effect('C3','damage',1) - 1) / (SKILLS.C3.values.normal + 1);
+    const overload = SKILLS.C7.values;
+    const shotsPerSecond = effect('C8','count',1) / sideInterval() *
+      (has('C7') ? overload.every / (overload.every - overload.count) : 1);
+    const yieldPerShot = damage * recovery * (.5 * coreRate() + 2 * PEG_REWARD_RATE) +
+      3 * speed * effect('E1','reward');
+    const estimate = yieldPerShot * shotsPerSecond * impactMultiplier() * productionMultiplier() *
+      comboFor(40) * (1 + (has('D1') ? SKILLS.D1.values.chance : 0)) *
+      (1 + (has('E5') ? (SKILLS.E5.values.reward - 1) / 100 : 0));
+    const priorSeconds = 10;
+    return money((state.sideIncome + estimate * priorSeconds) / (state.sideSeconds + priorSeconds));
+  }
+
+  function accountOffline(now) {
+    const seconds = clamp((now - state.savedAt) / 1000, 0, OFFLINE_SECONDS);
+    const dps = estimateSideDps(), efficiency = offlineEfficiency();
+    const earned = money(seconds * dps * efficiency);
+    state.pending = money(state.pending + earned);
+    if (earned > 0 || seconds >= 60) {
+      offlineReport = {unlocked:has('C1'), enabled:state.sideEnabled, dps, efficiency};
+    }
+    state.savedAt = now;
+  }
+
+  function applyTheme() {
+    const phase = phases[state.phase];
+    document.documentElement.style.setProperty('--accent', phase.accent);
+    $('phase').textContent = phase.name;
+    sky = null;
+  }
+
+  function shake(power) {
+    const now = performance.now() / 1000;
+    if (now < shakeReady) return;
+    shakePower = power;
+    shakeUntil = now + .18;
+    shakeReady = now + .32;
+  }
+
+  function celebrate(name = phases[state.phase].name, label = '宇宙跃迁') {
+    const banner = $('evolution');
+    $('evolution-label').textContent = label;
+    $('evolution-name').textContent = name;
+    banner.classList.remove('play');
+    void banner.offsetWidth;
+    banner.classList.add('play');
+    pulse = 1;
+    shake(4);
+  }
+
+  function credit(amount) {
+    amount = netIncome(amount);
+    if (!(amount > 0)) return 0;
+    state.sd = money(state.sd + amount);
+    state.total = money(state.total + amount);
+    state.lifetimeTotal = money(state.lifetimeTotal + amount);
+    const before = state.phase;
+    while (state.phase + 1 < phases.length && state.total >= phases[state.phase + 1].at) state.phase++;
+    if (state.phase !== before) {
+      applyTheme();
+      refreshGeometry();
+      celebrate(phases[state.phase].name, phases[state.phase].feat || '宇宙跃迁');
+    }
+    return amount;
+  }
+
+  function wakeSound() {
+    if (!state.sound) return;
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!audio && Audio) {
+        audio = new Audio();
+        soundOutput = audio.createGain();
+        soundOutput.connect(audio.destination);
+      }
+      if (audio && audio.state !== 'running') return audio.resume().catch(() => {});
+    } catch {}
+  }
+
+  function soundLabel() {
+    $('sound').textContent = state.sound ? '♫ 音效开' : '♫ 音效关';
+    $('sound').setAttribute('aria-pressed', String(state.sound));
+  }
+
+  const soundReady = () => state.sound && audio?.state === 'running';
+
+  function playSound(type, pitch, endPitch, volume, length, now, attack = .009) {
+    const oscillator = audio.createOscillator(), gain = audio.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(pitch, now);
+    if (endPitch !== pitch) oscillator.frequency.exponentialRampToValueAtTime(endPitch, now + length);
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + attack);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + length);
+    oscillator.connect(gain);
+    gain.connect(soundOutput);
+    oscillator.start(now);
+    oscillator.stop(now + length);
+    oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+  }
+
+  function tone(critical) {
+    if (!soundReady()) return;
+    const now = audio.currentTime;
+    if (now - lastTone < .07) return;
+    lastTone = now;
+    playSound(critical ? 'triangle' : 'sine', critical ? 1180 : random(700, 855), critical ? 635 : 390,
+      critical ? .075 : .038, critical ? .19 : .085, now);
+  }
+
+  function cannonSound(secondary) {
+    if (!soundReady()) return;
+    const now = audio.currentTime;
+    if (secondary) {
+      if (now - lastSideShot < .16) return;
+      lastSideShot = now;
+      playSound('sine', 460, 240, .028, .050, now, .004);
+    } else {
+      playSound('triangle', 230, 64, .12, .060, now, .003);
+    }
+  }
+
+  function skillSound() {
+    const play = () => {
+      if (!soundReady()) return;
+      const now = audio.currentTime;
+      [523.25, 659.25, 783.99, 1046.50].forEach((pitch, index) => {
+        playSound('triangle', pitch, pitch, index === 3 ? .058 : .041, .13, now + index * .056);
+      });
+    };
+    const ready = wakeSound();
+    if (ready) ready.then(play);
+    else play();
+  }
+
+  function impactVibration(strength) {
+    if (!state.sound || strength < 95 || typeof navigator.vibrate !== 'function') return;
+    const now = performance.now();
+    if (now - lastVibration < 90) return;
+    lastVibration = now;
+    navigator.vibrate(Math.round(8 + 7 * clamp((strength - 95) / 245, 0, 1)));
+  }
+
+  $('sound').onclick = () => {
+    state.sound = !state.sound;
+    wakeSound();
+    if (soundOutput) soundOutput.gain.value = state.sound ? 1 : 0;
+    soundLabel();
+    save();
+  };
+
+  // ===== TapTap 激励广告（懒加载铁律：点击时才轮询等 tap 注入约 3 秒，
+  // 确认广告对象建起来才算就绪；失败亮明原因不静默；只有真不在 TapTap 环境才回退模拟广告）=====
+  const TAP_REWARDED_UNIT_ID = '1065042'; // 广告开通、建好激励视频位后把广告位 ID 填在这里
+  let tapRewardedAd = null;
+  function showAdError(message) {
+    $('ad-title').textContent = '广告播放失败';
+    $('ad-reward').textContent = message;
+    $('ad-count').textContent = '!';
+    $('ad-bar').style.transform = 'scaleX(0)';
+    $('ad-cancel').textContent = '关闭';
+    try { ad.showModal(); } catch { /* 弹窗已打开 */ }
+    $('ad-cancel').onclick = () => {
+      if (ad.open) ad.close();
+      $('ad-cancel').textContent = '取消';
+      $('ad-title').textContent = '模拟激励广告';
+    };
+  }
+  async function tryTapRewarded() {
+    let tapObj = null;
+    for (let waited = 0; waited <= 3000; waited += 150) {
+      if (window.tap && typeof window.tap.createRewardedVideoAd === 'function') { tapObj = window.tap; break; }
+      if (waited < 3000) await new Promise(r => setTimeout(r, 150));
+    }
+    if (!tapObj) return null; // 非 TapTap 环境，回退模拟广告
+    if (!TAP_REWARDED_UNIT_ID) throw new Error('已检测到 TapTap 环境，但广告位还没配置（等广告开通、建好激励视频位后填 ID）');
+    if (!tapRewardedAd) tapRewardedAd = tapObj.createRewardedVideoAd({ adUnitId: TAP_REWARDED_UNIT_ID });
+    return new Promise((resolve, reject) => {
+      const cleanup = () => {
+        try { tapRewardedAd.offClose(onClose); } catch { /* 宿主无 offClose 时忽略 */ }
+        try { tapRewardedAd.offError(onError); } catch { /* 宿主无 offError 时忽略 */ }
+      };
+      const onClose = res => { cleanup(); resolve(res && res.isEnded ? 'ok' : 'fail'); };
+      const onError = err => { cleanup(); reject(new Error('广告播放失败：' + ((err && (err.errMsg || err.message)) || (err && err.errCode != null ? '错误码 ' + err.errCode : '未知错误')))); };
+      tapRewardedAd.onClose(onClose);
+      tapRewardedAd.onError(onError);
+      Promise.resolve(tapRewardedAd.show()).catch(() =>
+        Promise.resolve(tapRewardedAd.load()).then(() => tapRewardedAd.show()).catch(onError));
+    });
+  }
+  async function showRewardAd(reward = '倒计时结束后发放奖励', fromSettlement = false) {
+    if (adPlaying || paused || (!resultPanel.hidden && !fromSettlement)) return false;
+    adPlaying = true;
+    syncWaveClock();
+    $('ad-title').textContent = '广告加载中…';
+    $('ad-reward').textContent = '正在连接 TapTap 广告，请稍候…';
+    $('ad-count').textContent = '…';
+    $('ad-bar').style.transform = 'scaleX(0)';
+    $('ad-cancel').textContent = '取消';
+    try { ad.showModal(); } catch { /* 弹窗已打开 */ }
+    $('ad-cancel').onclick = () => { if (ad.open) ad.close(); };
+    let tapResult;
+    try {
+      tapResult = await tryTapRewarded();
+    } catch (err) {
+      adPlaying = false;
+      syncWaveClock();
+      if (ad.open) ad.close();
+      showAdError(err.message || String(err));
+      return false;
+    }
+    adPlaying = false;
+    syncWaveClock();
+    if (ad.open) ad.close();
+    if (tapResult === null) return showSimulatedAd(reward, fromSettlement);
+    if (tapResult === 'fail') { showAdError('广告未看完，未发放奖励。'); return false; }
+    return tapResult === 'ok';
+  }
+  window.showRewardAd = showRewardAd;
+
+  function showSimulatedAd(reward = '倒计时结束后发放奖励', fromSettlement = false) {
+    if (adPlaying || paused || (!resultPanel.hidden && !fromSettlement)) return Promise.resolve(false);
+    adPlaying = true;
+    syncWaveClock();
+    const end = Date.now() + AD_MS;
+    $('ad-title').textContent = '模拟激励广告';
+    $('ad-cancel').textContent = '取消';
+    $('ad-reward').textContent = reward;
+    try {
+      ad.showModal();
+    } catch {
+      adPlaying = false;
+      syncWaveClock();
+      return Promise.resolve(false);
+    }
+    return new Promise(resolve => {
+      const timer = setInterval(update, 50);
+      function finish(completed) {
+        clearInterval(timer);
+        $('ad-cancel').onclick = null;
+        ad.oncancel = null;
+        ad.onclose = null;
+        if (ad.open) ad.close();
+        adPlaying = false;
+        syncWaveClock();
+        resolve(completed);
+      }
+      function update() {
+        const left = end - Date.now();
+        if (left <= 0) { finish(true); return; }
+        $('ad-count').textContent = Math.ceil(left / 1000);
+        $('ad-bar').style.transform = `scaleX(${clamp(1 - left / AD_MS, 0, 1)})`;
+      }
+      $('ad-cancel').onclick = () => finish(false);
+      ad.oncancel = event => { event.preventDefault(); finish(false); };
+      ad.onclose = () => { if (!ad.open) finish(false); };
+      update();
+    });
+  }
+  window.showSimulatedAd = showSimulatedAd;
+
+  const offlineReward = () => money(state.pending + state.offlineCarry);
+  function claimOffline(multiplier) {
+    if (!offline.open || adPlaying) return;
+    const reward = money(offlineReward() * multiplier);
+    state.pending = state.offlineCarry = 0;
+    offlineReport = null;
+    offline.close();
+    syncWaveClock();
+    credit(reward);
+    save();
+    paint();
+  }
+
+  offline.addEventListener('cancel', event => event.preventDefault());
+  $('claim').onclick = () => claimOffline(1);
+  $('double').onclick = async () => {
+    const reward = offlineReward();
+    if (reward > 0 && await showRewardAd(`四倍领取离线星尘 · ${fmt(netIncome(reward * REWARD_AD_MULTIPLIER))} SD`)) {
+      claimOffline(REWARD_AD_MULTIPLIER);
+    }
+  };
+
+  $('burst').onclick = async () => {
+    if (state.burstLeft > 0 || !await showRewardAd('3 波内核心引力 +300%，弹射中可追加一波，最多双波同屏。')) return;
+    state.burstLeft = BURST_WAVES;
+    if (waves.length) waves[0].boosted = true;
+    pulse = 1;
+    shake(4);
+    save();
+    paint();
+  };
+
+  const kitReward = () => money(state.avgWave * 10 / netIncome(1));
+  $('kit').onclick = async () => {
+    resetDay(Date.now());
+    if (!state.avgWave || state.kits >= DAILY_KITS) return;
+    const reward = kitReward();
+    if (!await showRewardAd(`领取 ${fmt(netIncome(reward))} SD，相当于 10 波的平均收益。`)) return;
+    resetDay(Date.now());
+    if (state.kits >= DAILY_KITS) return;
+    state.kits++;
+    credit(reward);
+    save();
+    paint();
+  };
+
+  const nodeButtons = new Map(), pointers = new Map();
+  const camera = {x:0, y:0, zoom:1};
+  let selectedSkill = null, treeFrame = 0, treeDragged = false;
+
+  function drawSkillNode(node) {
+    const tile = document.createElement('div'), button = document.createElement('button');
+    const name = document.createElement('span'), level = document.createElement('span');
+    tile.className = node.id === 'ROOT' ? 'node-tile root' : 'node-tile';
+    tile.style.left = `${node.x}px`;
+    tile.style.top = `${node.y}px`;
+    tile.style.setProperty('--branch', branches[node.branch].color);
+    button.type = 'button';
+    button.className = 'node';
+    button.textContent = node.glyph;
+    level.className = 'node-level mono';
+    level.setAttribute('aria-hidden', 'true');
+    button.append(level);
+    button.onclick = () => {
+      selectedSkill = node;
+      paintTree();
+    };
+    button.addEventListener('focus', () => {
+      if (!button.matches(':focus-visible')) return;
+      const x = camera.x + node.x * camera.zoom;
+      const y = camera.y + node.y * camera.zoom;
+      const halfWidth = Math.max(0, treeScroll.clientWidth / 2 - 46);
+      const halfHeight = Math.max(0, treeScroll.clientHeight / 2 - 50);
+      camera.x += clamp(x, -halfWidth, halfWidth) - x;
+      camera.y += clamp(y, -halfHeight, halfHeight) - y;
+      renderCamera();
+    });
+    name.className = 'node-name';
+    name.textContent = node.name;
+    tile.append(button, name);
+    treeGrid.append(tile);
+    const entry = {button, level};
+    nodeButtons.set(node.id, entry);
+    return entry;
+  }
+
+  function skillPrice(node) {
+    return Math.floor(node.cost * Math.pow(1.5, node.level));
+  }
+
+  function canBuy(node) {
+    return node.id !== 'ROOT' && node.level < MAX_LEVEL && visible(node) &&
+      prerequisitesMet(node) && state.sd >= skillPrice(node);
+  }
+
+  function drawTreeLines() {
+    treeFrame = 0;
+    if (!tree.open) return;
+    const width = treeScroll.clientWidth, height = treeScroll.clientHeight;
+    if (!width || !height) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const pixelWidth = Math.round(width * dpr), pixelHeight = Math.round(height * dpr);
+    if (treeLines.width !== pixelWidth || treeLines.height !== pixelHeight) {
+      treeLines.width = pixelWidth;
+      treeLines.height = pixelHeight;
+    }
+    lines.setTransform(1, 0, 0, 1, 0, 0);
+    lines.clearRect(0, 0, pixelWidth, pixelHeight);
+    lines.setTransform(camera.zoom * dpr, 0, 0, camera.zoom * dpr,
+      (width / 2 + camera.x) * dpr, (height / 2 + camera.y) * dpr);
+
+    for (const node of skills) {
+      if (!visible(node)) continue;
+      for (const id of node.prerequisites) {
+        const parent = SKILLS[id];
+        if (!visible(parent)) continue;
+        const dx = node.x - parent.x, dy = node.y - parent.y, distance = Math.hypot(dx, dy);
+        const fromRadius = (id === 'ROOT' ? 32 : 24) / distance, toRadius = 24 / distance;
+        const fromX = parent.x + dx * fromRadius, fromY = parent.y + dy * fromRadius;
+        const toX = node.x - dx * toRadius, toY = node.y - dy * toRadius;
+        const engaged = has(id) && (node.level > 0 || canBuy(node));
+        const branchColor = branches[node.branch].color;
+        const highlight = node.level ? '#ffdb92' : '#88f4b2';
+        const gradient = lines.createLinearGradient(fromX, fromY, toX, toY);
+        gradient.addColorStop(0, engaged ? '#e3b775' : '#404b64');
+        gradient.addColorStop(.55, engaged ? branchColor : '#75809a');
+        gradient.addColorStop(1, engaged ? highlight : '#49546e');
+        lines.strokeStyle = gradient;
+        lines.shadowColor = highlight;
+        lines.shadowBlur = engaged ? 6 : 0;
+        lines.lineWidth = node.level && engaged ? 2 : 1.4;
+        lines.setLineDash(engaged ? [] : [4, 6]);
+        lines.beginPath();
+        lines.moveTo(fromX, fromY);
+        lines.lineTo(toX, toY);
+        lines.stroke();
+      }
+    }
+  }
+
+  function renderCamera() {
+    if (!tree.open) return;
+    const limit = 1060 * camera.zoom;
+    camera.x = clamp(camera.x, -limit, limit);
+    camera.y = clamp(camera.y, -limit, limit);
+    treeGrid.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})`;
+    $('zoom-out').disabled = camera.zoom <= MIN_ZOOM + EPSILON;
+    $('zoom-in').disabled = camera.zoom >= MAX_ZOOM - EPSILON;
+    if (!treeFrame) treeFrame = requestAnimationFrame(drawTreeLines);
+  }
+
+  function centerTree() {
+    camera.x = camera.y = 0;
+    camera.zoom = clamp(Math.min(1.05, (treeScroll.clientWidth - 12) / (2 * (FIRST_RING + 46)),
+      (treeScroll.clientHeight - 12) / (2 * (FIRST_RING + 50))), MIN_ZOOM, MAX_ZOOM);
+    renderCamera();
+  }
+
+  function zoomTree(factor, x = 0, y = 0, dx = 0, dy = 0) {
+    const zoom = clamp(camera.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+    const ratio = zoom / camera.zoom;
+    camera.x = x + (camera.x - x) * ratio + dx;
+    camera.y = y + (camera.y - y) * ratio + dy;
+    camera.zoom = zoom;
+    renderCamera();
+  }
+
+  $('zoom-out').onclick = () => zoomTree(1 / 1.25);
+  $('zoom-center').onclick = centerTree;
+  $('zoom-in').onclick = () => zoomTree(1.25);
+  treeScroll.addEventListener('wheel', event => {
+    event.preventDefault();
+    const box = treeScroll.getBoundingClientRect();
+    const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? box.height : 1);
+    zoomTree(Math.exp(clamp(-delta * .0015, -.38, .38)),
+      event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2);
+  }, {passive:false});
+
+  treeScroll.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (!pointers.size) treeDragged = false;
+    pointers.set(event.pointerId, {x:event.clientX, y:event.clientY});
+    const target = event.target.closest('.node') || treeScroll;
+    target.setPointerCapture(event.pointerId);
+    if (pointers.size > 1) {
+      treeDragged = true;
+      treeScroll.classList.add('panning');
+    }
+  });
+
+  treeScroll.addEventListener('pointermove', event => {
+    const point = pointers.get(event.pointerId);
+    if (!point) return;
+    const dx = event.clientX - point.x, dy = event.clientY - point.y;
+    if (pointers.size === 1) {
+      if (!treeDragged && Math.hypot(dx,dy) < 5) return;
+      treeDragged = true;
+      treeScroll.classList.add('panning');
+      camera.x += dx;
+      camera.y += dy;
+      point.x = event.clientX;
+      point.y = event.clientY;
+      renderCamera();
+      return;
+    }
+
+    const [a,b] = pointers.values();
+    const distance = Math.hypot(a.x - b.x, a.y - b.y);
+    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+    point.x = event.clientX;
+    point.y = event.clientY;
+    if (a !== point && b !== point) return;
+    const box = treeScroll.getBoundingClientRect();
+    zoomTree(Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, distance),
+      x - box.left - box.width / 2, y - box.top - box.height / 2, dx / 2, dy / 2);
+  });
+
+  function endPointer(event) {
+    pointers.delete(event.pointerId);
+    if (!pointers.size) treeScroll.classList.remove('panning');
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    treeScroll.addEventListener(type, endPointer);
+  }
+  treeScroll.addEventListener('click', event => {
+    if (treeDragged && (event.detail || event.pointerType)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
+
+  treeScroll.addEventListener('keydown', event => {
+    if (event.target !== treeScroll) return;
+    const direction = {ArrowLeft:[1,0], ArrowRight:[-1,0], ArrowUp:[0,1], ArrowDown:[0,-1]}[event.key];
+    if (direction) {
+      camera.x += direction[0] * 60;
+      camera.y += direction[1] * 60;
+      renderCamera();
+    } else if (event.key === '+' || event.key === '=') zoomTree(1.25);
+    else if (event.key === '-') zoomTree(1 / 1.25);
+    else if (event.key === 'Home') centerTree();
+    else return;
+    event.preventDefault();
+  });
+
+  function paintTree() {
+    $('tree-wallet').textContent = `${fmt(state.sd)} SD`;
+    for (const node of skills) {
+      if (!visible(node)) continue;
+      const {button, level} = nodeButtons.get(node.id) || drawSkillNode(node);
+      const rank = skillLevel(node), available = canBuy(node);
+      const status = rank ? `Lv.${rank}${rank === MAX_LEVEL ? '，满级' : ''}` :
+        available ? '可解锁' : '未解锁';
+      button.dataset.state = rank ? 'owned' : available ? 'available' : 'locked';
+      button.setAttribute('aria-label', `${node.name}，${status}`);
+      button.setAttribute('aria-pressed', String(node === selectedSkill));
+      level.hidden = !rank;
+      level.textContent = `Lv.${rank}`;
+    }
+
+    $('skill-detail').hidden = !selectedSkill;
+    if (selectedSkill) {
+      const node = selectedSkill, rank = skillLevel(node);
+      const root = node.id === 'ROOT', atMax = rank === MAX_LEVEL;
+      const canUpgrade = rank > 0 && !root && !atMax;
+      const missing = node.prerequisites.filter(id => !has(id));
+      const price = skillPrice(node);
+      const status = missing.length ? `需先解锁${missing.map(id => SKILLS[id].name).join('、')}` :
+        !root && !atMax && state.sd < price ? '星尘不足' : '';
+      $('skill-type').textContent = `${branches[node.branch].name} · ${node.type}${rank ? ` · Lv.${rank}` : ''}`;
+      $('skill-name').textContent = node.name;
+      $('skill-effect').textContent = `${root ? '' : rank ? '当前 · ' : '解锁 · '}${node.describe(node.values)}`;
+      $('skill-next').hidden = !canUpgrade;
+      if (canUpgrade) {
+        $('skill-next').textContent = `Lv.${rank + 1} · ${node.describe(valuesAt(node, rank + 1))}`;
+      }
+      $('skill-cost').hidden = root || atMax;
+      $('skill-cost').textContent = `${fmt(price)} SD`;
+      $('skill-status').textContent = status;
+      $('skill-status').hidden = !status;
+      $('buy-skill').disabled = !canBuy(node);
+      $('buy-skill').textContent = root ? '初始解锁' : atMax ? 'MAX' : rank ? '升级' : '解锁';
+    }
+    renderCamera();
+  }
+
+  $('tree-open').onclick = () => {
+    if (tree.open || paused || adPlaying || !resultPanel.hidden) return;
+    selectedSkill = null;
+    $('skill-detail').hidden = true;
+    tree.showModal();
+    syncWaveClock();
+    paintTree();
+    centerTree();
+  };
+  $('tree-close').onclick = () => {
+    tree.close();
+    syncWaveClock();
+  };
+  tree.addEventListener('close', () => {
+    syncWaveClock();
+    pointers.clear();
+    treeDragged = false;
+    treeScroll.classList.remove('panning');
+  });
+
+  $('buy-skill').onclick = () => {
+    const node = selectedSkill;
+    if (!tree.open || !node || !canBuy(node)) return;
+    const wasUnlocked = node.level > 0, oldLife = effect('B7','seconds');
+    state.sd -= skillPrice(node);
+    node.level++;
+    node.values = valuesAt(node, node.level);
+    state.skillLevels[node.id] = node.level;
+    if (!wasUnlocked) state.unlockedSkills.push(node.id);
+    if (node.id === 'B5' || node.id === 'B8' || node.id === 'E2' || node.id === 'A10') refreshGeometry();
+    if (node.id === 'B7') {
+      const addedLife = node.values.seconds - oldLife;
+      for (const ball of balls) ball.life += addedLife;
+    }
+    if (node.id === 'C1' && !wasUnlocked) sideWait = sideInterval();
+    if (node.id === 'C2' || node.id === 'C6' || node.id === 'C9') sideWait = Math.min(sideWait, sideInterval());
+    if (node.id === 'D4' || node.id === 'E6') refreshAverage();
+    skillSound();
+    save();
+    paintTree();
+    paint();
+  };
+
+  function coreRate() {
+    return .10 * (1 + state.total / 400) ** .90 * effect('B4','reward',1) * effect('B9','reward',1);
+  }
+
+  function comboFor(collisions) {
+    const fullGroups = Math.floor(collisions / 10) * 10;
+    return 1 + (collisions - fullGroups) * BASE_COMBO + fullGroups * effect('D2','combo',BASE_COMBO);
+  }
+
+  function fieldTimeScale() {
+    return has('E4') && balls.length > SKILLS.E4.values.threshold ? 1 - SKILLS.E4.values.slow : 1;
+  }
+
+  function turretPhaseAt(cannon, ms) {
+    const period = cannon === turret ? SWING_PERIOD : 2.8;
+    return (cannon.phase + (ms - cannon.since) * cannon.rate * TAU / (period * 1000)) % TAU;
+  }
+
+  function turretAngle(cannon, ms) {
+    return Math.sin(turretPhaseAt(cannon, ms)) * (cannon === turret ? SWING_AMPLITUDE : .83) -
+      (cannon === turret ? 0 : .20);
+  }
+
+  function updateTurretRates(ms) {
+    const rate = fieldTimeScale();
+    for (const cannon of [turret, sideTurret]) {
+      if (rate === cannon.rate) continue;
+      cannon.phase = turretPhaseAt(cannon, ms);
+      cannon.since = ms;
+      cannon.rate = rate;
+    }
+  }
+
+  const blocksGame = () => tree.open || offline.open || rebirth.open || skillup.open || lbDialog.open || adPlaying;
+  const flashes = () => (simTime - flashOrigin) % FLASH_PERIOD < FLASH_WINDOW;
+  const burstAvailable = () => state.burstLeft - waves.filter(wave => wave.boosted).length;
+  const canOverlap = () => waveState === BOUNCING && waves.length === 1 &&
+    waves[0].live > 0 && waves[0].boosted && burstAvailable() > 0;
+
+  function syncWaveClock() {
+    const now = performance.now();
+    if (waveClockRunning) waveClock += now - waveClockAt;
+    waveClockAt = now;
+    waveClockRunning = !paused && !blocksGame();
+    return waveClock;
+  }
+
+  function rebirthReward() {
+    if (state.total < REBIRTH_THRESHOLD) return 0;
+    return Math.max(1, Math.floor(10 * Math.sqrt(state.total / REBIRTH_THRESHOLD)));
+  }
+
+  $('rebirth-open').onclick = () => {
+    if (paused || blocksGame() || !resultPanel.hidden) return;
+    const gained = rebirthReward();
+    const bonus = pct(rebirthBonus(state.rebirthCrystals + gained));
+    $('rebirth-note').textContent = gained ?
+      `本次可得 ${gained} 颗重铸结晶，重铸后星尘产出 +${bonus}。本轮星尘、星系阶段、技能与波次进度将重置。` :
+      `本轮累计 ${fmt(state.total)} / ${fmt(REBIRTH_THRESHOLD)} SD，还差 ${fmt(REBIRTH_THRESHOLD - state.total)} SD。`;
+    $('rebirth-confirm').hidden = !gained;
+    $('rebirth-close').textContent = gained ? '取消' : '关闭';
+    rebirth.showModal();
+    syncWaveClock();
+  };
+  $('rebirth-close').onclick = () => rebirth.close();
+  rebirth.addEventListener('close', () => syncWaveClock());
+
+  $('rebirth-confirm').onclick = () => {
+    if (!rebirth.open || paused || adPlaying) return;
+    const gained = rebirthReward();
+    if (!gained) return;
+
+    state.rebirthCrystals += gained;
+    state.rebirthCount++;
+    state.sd = state.pending = state.offlineCarry = state.total = state.phase = 0;
+    state.waveNumber = state.avgWave = 0;
+    state.recentWaves.length = state.results.length = 0;
+    state.sideRecycle = state.sideOverload = state.sideBurst = state.sideSeconds = state.sideIncome = 0;
+    state.reinforceClock = state.reinforceCycle = state.reinforcePending = 0;
+    for (const node of skills) {
+      if (node.id !== 'C1') node.level = 0;
+      node.values = valuesAt(node, Math.max(1, node.level));
+    }
+    state.unlockedSkills = ['ROOT'];
+    state.skillLevels = {};
+    if (SKILLS.C1.level > 0) {
+      state.skillLevels.C1 = SKILLS.C1.level;
+      state.unlockedSkills.push('C1');
+    }
+
+    balls.length = waves.length = effects.length = 0;
+    waveState = IDLE;
+    offlineReport = returnFocus = null;
+    resultPanel.hidden = true;
+    app.inert = false;
+    speedNotice.hidden = true;
+    speedNotice.classList.remove('play');
+    sideWait = sideInterval();
+    sideSpacing = sideVolley = accumulator = simTime = 0;
+    flashOrigin = -random(0, FLASH_PERIOD);
+    for (const peg of pegs) peg.lit = 0;
+    turret.flash = sideTurret.flash = 0;
+    shakeReady = 0;
+
+    selectedSkill = null;
+    treeGrid.replaceChildren();
+    nodeButtons.clear();
+    refreshGeometry();
+    applyTheme();
+    rebirth.close();
+    syncWaveClock();
+    waveClock = 0;
+    save();
+    paint();
+    paintTree();
+    celebrate('星尘重铸成功', `获得 ${gained} 颗重铸结晶`);
+    const now = performance.now();
+    updateTurretRates(now);
+    draw(now / 1000);
+  };
+
+  function startWave(overlap) {
+    if (paused || blocksGame() || !resultPanel.hidden) return;
+    if (overlap ? !canOverlap() : waveState !== IDLE) return;
+
+    const startedAt = syncWaveClock();
+    const angle = turretAngle(turret, performance.now()), number = state.waveNumber + waves.length + 1;
+    const splitCount = effect('A3','splits'), twins = effect('A7','count'), shots = [];
+    for (let i = 0; i < BASE_SHOTS; i++) {
+      const at = i * SHOT_INTERVAL;
+      shots.push({at, first:i === 0, finisher:i === BASE_SHOTS - 1});
+      if (i === 0) {
+        for (let j = 0; j < twins; j++) {
+          shots.push({at:at + .011 * (j + 1), split:true, twinSide:j % 2 ? 1 : -1});
+        }
+      }
+      if (i < splitCount) shots.push({at:at + .028, split:true});
+    }
+    shots.sort((a,b) => a.at - b.at);
+    waves.push({
+      number, shots, golden:isGolden(number),
+      dx:Math.sin(angle), dy:Math.cos(angle),
+      boosted:burstAvailable() > 0,
+      startedAt, speed:1, shotTime:0, shotIndex:0, live:0, damage:0, speedReward:0, pegReward:0,
+      collisions:0, lastHit:1, reinforcements:0
+    });
+    for (const peg of featurePegs) if (peg.kind === 'shield') { peg.hp = peg.maxHp; peg.dead = false; }
+    refreshGeometry();
+    if (number === 1) flashOrigin = simTime;
+    if (!overlap) waveState = SHOOTING;
+    paint();
+  }
+
+  $('launch').onclick = () => { startWave(false); wakeSound(); };
+  $('overlap').onclick = () => { startWave(true); wakeSound(); };
+  $('auto').onclick = () => {
+    if (!has('C1')) return;
+    state.sideEnabled = !state.sideEnabled;
+    sideWait = sideInterval();
+    sideVolley = sideSpacing = 0;
+    wakeSound();
+    save();
+    paint();
+  };
+
+  function addEffect(particle) {
+    if (effects.length >= FX_LIMIT) effects.shift();
+    effects.push(particle);
+  }
+
+  function spark(x, y, angle, color) {
+    const speed = random(42, 124), life = random(.19, .37);
+    addEffect({x, y, vx:Math.cos(angle) * speed, vy:Math.sin(angle) * speed, life, max:life, color});
+  }
+
+  function reserveBallSlot() {
+    if (balls.length < BALL_LIMIT) return true;
+    const index = balls.findIndex(ball => ball.secondary);
+    if (index < 0) return false;
+    balls.splice(index, 1);
+    return true;
+  }
+
+  function addBall(wave, attributes) {
+    const ball = {
+      wave, secondary:false, entry:0, damageScale:1, charged:false, inWell:false, extended:false,
+      chaosUsed:false, hue:random(0, 360), ...attributes,
+      life:attributes.life + effect('B7','seconds')
+    };
+    if (ball.entry <= 0) {
+      const edge = WALL + ball.r;
+      ball.x = clamp(ball.x, edge, W - edge);
+      ball.y = clamp(ball.y, edge, H - edge);
+    }
+    balls.push(ball);
+    if (wave) wave.live++;
+  }
+
+  function flashMuzzle(cannon, dx, dy) {
+    cannon.flashX = cannon.x + dx * cannon.barrel;
+    cannon.flashY = cannon.y + dy * cannon.barrel;
+    cannon.flash = 1;
+  }
+
+  function spawnBall(wave, shot) {
+    const small = Boolean(shot.twinSide), singular = shot.first && has('A10');
+    const initialSpeed = shot.finisher ? SHOT_SPEED : random(311, 347);
+    const speed = Math.min(maxBallSpeed(), initialSpeed * (1 + effect('A6','speed')));
+    const lateral = shot.finisher ? 0 : small ? shot.twinSide * 4.5 : random(-2.8, 2.8);
+    const reach = turret.barrel + 2 + (small ? Math.min(shot.at, .030) * speed : 0);
+    const x = turret.x + wave.dx * reach + wave.dy * lateral;
+    const y = turret.y + wave.dy * reach - wave.dx * lateral;
+    const r = small ? random(2.65, 3.15) : random(3.8, 4.45);
+    addBall(wave, {
+      x, y, r:r * (singular ? SKILLS.A10.values.size : 1),
+      vx:wave.dx * speed, vy:wave.dy * speed,
+      life:shot.finisher ? random(2.76, 2.86) : random(1.51, 1.83),
+      small, singular, damageScale:small ? SKILLS.A7.values.damage : singular ? SKILLS.A10.values.damage : 1
+    });
+    flashMuzzle(turret, wave.dx, wave.dy);
+    if (shot.split) {
+      const angle = Math.atan2(wave.dy, wave.dx);
+      spark(x, y, angle - 1.2, '#dfbaff');
+      spark(x, y, angle + 1.2, '#dfbaff');
+    } else {
+      cannonSound(false);
+    }
+  }
+
+  function advanceSideCannon(elapsed) {
+    if (!state.sideEnabled || !has('C1') || elapsed <= 0) return;
+    if (state.sideSeconds >= SIDE_SAMPLE_SECONDS) {
+      state.sideSeconds *= .5;
+      state.sideIncome *= .5;
+    }
+    state.sideSeconds += elapsed;
+
+    const timeToShot = sideWait - elapsed;
+    sideWait = Math.max(0, timeToShot);
+    sideSpacing = Math.max(0, sideSpacing - elapsed);
+    if (sideSpacing > EPSILON) return;
+    if (!state.sideBurst && !sideVolley) {
+      if (sideWait > EPSILON) return;
+      sideVolley = effect('C8','count',1);
+      const interval = sideInterval();
+      sideWait = interval - Math.max(0, -timeToShot) % interval;
+    }
+    if (!reserveBallSlot()) return;
+
+    const burstShot = state.sideBurst > 0;
+    if (burstShot) state.sideBurst--;
+    else sideVolley--;
+    const recovery = SKILLS.C3.values;
+    const reinforced = has('C3') && state.sideRecycle >= recovery.normal;
+    if (has('C3')) state.sideRecycle = reinforced ? 0 : state.sideRecycle + 1;
+    if (has('C7')) {
+      const overload = SKILLS.C7.values;
+      state.sideOverload++;
+      if (state.sideOverload >= overload.every) {
+        state.sideOverload = 0;
+        state.sideBurst += overload.count;
+      }
+    }
+
+    const angle = turretAngle(sideTurret, performance.now()) + random(-.065, .065);
+    const dx = Math.sin(angle), dy = Math.cos(angle), reach = sideTurret.barrel + 4;
+    const speed = Math.min(maxBallSpeed(), random(311, 347) * (1 + effect('A6','speed')));
+    addBall(null, {
+      x:sideTurret.x + dx * reach, y:sideTurret.y + dy * reach, r:random(3.8,4.45),
+      vx:dx * speed, vy:dy * speed, life:random(1.51, 1.83), secondary:true, reinforced, burstShot
+    });
+    flashMuzzle(sideTurret, dx, dy);
+    cannonSound(true);
+    sideSpacing = SIDE_SPACING;
+  }
+
+  function spawnReinforcement(wave) {
+    const r = random(3.8, 4.45), elite = has('F6');
+    if (has('F9')) {
+      addBall(wave, {
+        x:core.x, y:gateY(), r, vx:0,
+        vy:Math.min(maxBallSpeed(), random(311, 347) * SKILLS.F9.values.speed),
+        life:random(1.51, 1.83), reinforcement:true, elite
+      });
+      spark(core.x, gateY(), Math.PI / 2, '#a1edff');
+    } else {
+      const outside = r + random(2, 18), side = Math.floor(Math.random() * 4);
+      const horizontal = side < 2, near = side % 2 === 0;
+      const edge = WALL + r + SEPARATION;
+      const x = horizontal ? (near ? -outside : W + outside) : random(76, W - 76);
+      const y = horizontal ? random(86, H - 86) : (near ? -outside : H + outside);
+      const angle = Math.atan2(core.y - y + random(-42, 42), core.x - x + random(-42, 42));
+      const speed = random(311, 347), vx = Math.cos(angle) * speed, vy = Math.sin(angle) * speed;
+      const extent = horizontal ? W : H;
+      const entry = ((near ? edge : extent - edge) - (horizontal ? x : y)) / (horizontal ? vx : vy);
+      addBall(wave, {x, y, r, vx, vy, entry, life:random(1.51,1.83), reinforcement:true, elite});
+    }
+    wave.reinforcements++;
+  }
+
+  const waveInPlay = wave => wave.live > 0 || wave.shotIndex < wave.shots.length;
+  const activeWave = () => waves.find(waveInPlay);
+  const acceleratedWave = wave => wave.speed === WAVE_SPEED && waveInPlay(wave);
+
+  function advanceReinforcements(dt, wave) {
+    const interval = reinforcementInterval();
+    state.reinforceClock = Math.min(SKILLS.F1.values.interval, state.reinforceClock + dt);
+    if (!state.reinforcePending && state.reinforceClock + EPSILON >= interval) {
+      const meteor = SKILLS.F7.values;
+      state.reinforceClock = Math.max(0, state.reinforceClock - interval);
+      state.reinforceCycle = (state.reinforceCycle + 1) % meteor.every;
+      const multiplier = has('F7') && state.reinforceCycle === 0 ? meteor.count : 1;
+      state.reinforcePending = Math.round(reinforcementCount() * multiplier);
+    }
+    while (state.reinforcePending > 0 && reserveBallSlot()) {
+      spawnReinforcement(wave);
+      state.reinforcePending--;
+    }
+  }
+
+  function ballDamage(ball, speed) {
+    const kinetic = has('A4') ? 1 + speed / SHOT_SPEED : 1;
+    let damage = BASE_DAMAGE * kinetic * ball.damageScale * (1 + effect('A1','damage')) *
+      (1 + effect('A6','damage')) * (1 + effect('A9','damage'));
+    if (ball.elite) damage *= SKILLS.F6.values.damage;
+    if (ball.secondary) {
+      damage *= SKILLS.C1.values.damage * (1 + effect('C6','damage')) * (1 + effect('C9','damage'));
+      if (ball.reinforced) damage *= SKILLS.C3.values.damage;
+    }
+    return damage;
+  }
+
+  function speedCritical(speed) {
+    return has('A8') && Math.random() < clamp(speed / maxBallSpeed(), 0, 1) * SKILLS.A8.values.chance;
+  }
+
+  function creditSide(baseIncome) {
+    state.sideHits = (state.sideHits || 0) + 1;
+    let mult = impactMultiplier() * productionMultiplier() * comboFor(40);
+    if (has('D1') && Math.random() < SKILLS.D1.values.chance) mult *= 2;
+    if (has('E5') && state.sideHits % 100 === 0) mult *= SKILLS.E5.values.reward;
+    const reward = money(baseIncome * mult);
+    const paid = credit(reward);
+    if (state.sideEnabled) state.sideIncome = money(state.sideIncome + reward);
+    return paid;
+  }
+
+  function recordCollision(ball, speed, count = 1) {
+    const speedReward = speed * effect('E1','reward') * count;
+    if (ball.secondary) {
+      if (speedReward > 0) creditSide(speedReward);
+    } else {
+      ball.wave.collisions += count;
+      ball.wave.speedReward += speedReward;
+    }
+  }
+
+  function coreImpact(ball, target, nx, ny, speed) {
+    const wave = ball.wave, critical = ball.elite || speedCritical(speed);
+    const yieldFactor = target === twin ? SKILLS.E2.values.share : 1;
+    const damage = ballDamage(ball, speed) * yieldFactor * (ball.charged ? effect('B2','damage',1) : 1) *
+      (critical ? HIT_CRITICAL : 1);
+    ball.charged = false;
+
+    let terminal = false, reward = 0;
+    if (ball.secondary) {
+      reward = creditSide(damage * coreRate());
+    } else {
+      wave.damage += damage;
+      if (target === core && wave.lastHit === 1 && wave.live === 1 && wave.shotIndex === wave.shots.length && flashes()) {
+        const max = Math.round(effect('D3','limit',5) * 10);
+        wave.lastHit = Math.floor(random(20, max + 1)) / 10;
+        terminal = true;
+        shake(4);
+      }
+    }
+
+    pulse = 1;
+    const color = terminal || critical || ball.reinforced ? '#ffe092' :
+      target === twin ? '#dfbaff' : ball.secondary ? '#a8ffdb' : '#b7edff';
+    const angle = Math.atan2(ny, nx);
+    spark(ball.x, ball.y, angle + random(-.7, .7), color);
+    if (terminal || critical) {
+      spark(ball.x, ball.y, angle - .85, color);
+      spark(ball.x, ball.y, angle + .8, color);
+    }
+    const text = terminal ? `×${wave.lastHit.toFixed(1)}` : ball.secondary ? `+${fmt(reward)} SD` :
+      critical ? `暴击 ${fmt(damage)}` : fmt(damage);
+    addEffect({
+      x:ball.x + random(-8, 8), y:ball.y - 5, vx:random(-9, 9), vy:-43,
+      life:.61, max:.61, color, terminal, text
+    });
+    tone(terminal || critical);
+  }
+
+  function pegImpact(ball, peg, speed) {
+    peg.lit = simTime + .15;
+    const damage = ballDamage(ball, speed), pegReward = damage * PEG_REWARD_RATE * (peg.rewardMult || 1);
+    let splash = 0;
+    if (has('B3') && Math.random() < SKILLS.B3.values.chance) {
+      const distance = Math.hypot(core.x - peg.x, core.y - peg.y), critical = speedCritical(speed);
+      splash = damage * .65 * (1 - .60 * clamp(distance / 250, 0, 1)) * (critical ? HIT_CRITICAL : 1);
+      pulse = Math.max(pulse, .7);
+      const color = critical ? '#ffe092' : '#ffac72';
+      addEffect({x:peg.x, y:peg.y, vx:0, vy:0, life:.31, max:.31, color, explosion:true});
+      for (let i = 0; i < 4; i++) spark(peg.x, peg.y, i * TAU / 4 + random(-.3, .3), color);
+    }
+    if (peg.kind === 'shield' && !peg.dead) {
+      peg.hp--;
+      if (peg.hp <= 0) {
+        peg.dead = true;
+        const bonus = pegReward * 25;
+        if (ball.secondary) creditSide(bonus); else ball.wave.pegReward += bonus;
+        addEffect({x:peg.x, y:peg.y - 8, vx:0, vy:-38, life:.8, max:.8, color:'#ffd98e', text:'护盾击碎!'});
+        refreshGeometry();
+      }
+    }
+    if (ball.secondary) {
+      creditSide(pegReward + splash * coreRate());
+    } else {
+      ball.wave.pegReward += pegReward;
+      ball.wave.damage += splash;
+    }
+  }
+
+  function applyGravity(ball, dt) {
+    const dx = core.x - ball.x, dy = core.y - ball.y, distance = Math.hypot(dx, dy);
+    const radius = 275 * (1 + effect('B1','radius'));
+    const falloff = 1 + (distance / (radius * .47)) ** 2;
+    let force = 108 / falloff * clamp((radius - distance) / (radius * .18), 0, 1);
+    if (has('B2')) {
+      force += 65 * clamp(1 - distance / 145, 0, 1);
+      const inside = wells.some(well => (ball.x - well.x) ** 2 + (ball.y - well.y) ** 2 < well.r ** 2);
+      if (inside) {
+        force += 110;
+        if (!ball.inWell) {
+          ball.charged = true;
+          ball.vx *= 1.09;
+          ball.vy *= 1.09;
+        }
+        if (has('B6') && !ball.extended) {
+          ball.life += SKILLS.B6.values.seconds;
+          ball.extended = true;
+        }
+      }
+      ball.inWell = inside;
+    }
+    const pull = force * (1 + effect('B8','gravity')) * (ball.wave?.boosted ? BURST_GRAVITY : 1) *
+      dt / Math.max(1, distance);
+    ball.vx += dx * pull;
+    ball.vy += dy * pull;
+
+    const speed = Math.hypot(ball.vx, ball.vy);
+    if (speed < EPSILON) {
+      ball.vx = 80;
+      ball.vy = 0;
+      return;
+    }
+    const scale = clamp(speed, 80, maxBallSpeed()) / speed;
+    ball.vx *= scale;
+    ball.vy *= scale;
+  }
+
+  function sweep(ball, duration) {
+    const edge = WALL + ball.r, right = W - edge, bottom = H - edge;
+    const decay = 1 - effect('A2','retention');
+    const wallKeep = 1 - .13 * decay, pegKeep = 1 - .15 * decay;
+    ball.x = clamp(ball.x, edge, right);
+    ball.y = clamp(ball.y, edge, bottom);
+
+    let remaining = duration;
+    for (let i = 0; i < 12 && remaining > EPSILON; i++) {
+      const {vx, vy} = ball, speed2 = vx * vx + vy * vy;
+      const tx = vx === 0 ? Infinity : Math.max(0, ((vx < 0 ? edge : right) - ball.x) / vx);
+      const ty = vy === 0 ? Infinity : Math.max(0, ((vy < 0 ? edge : bottom) - ball.y) / vy);
+      const wallTime = Math.min(tx, ty);
+      let contact = Math.min(remaining, wallTime), target = null;
+
+      for (const collider of colliders) {
+        const dx = ball.x - collider.x, dy = ball.y - collider.y;
+        const radius = ball.r + collider.r;
+        const gap = dx * dx + dy * dy - radius * radius;
+        let time = 0;
+        if (gap >= 0) {
+          const toward = dx * vx + dy * vy;
+          if (toward >= 0) continue;
+          const discriminant = toward * toward - speed2 * gap;
+          if (discriminant < 0) continue;
+          time = gap / (-toward + Math.sqrt(discriminant));
+        }
+        if (time <= contact) {
+          contact = time;
+          target = collider;
+        }
+      }
+
+      ball.x += vx * contact;
+      ball.y += vy * contact;
+      remaining -= contact;
+
+      if (target) {
+        const dx = ball.x - target.x, dy = ball.y - target.y;
+        const distance = Math.hypot(dx, dy), speed = Math.sqrt(speed2);
+        const nx = distance > EPSILON ? dx / distance : speed > EPSILON ? -vx / speed : 0;
+        const ny = distance > EPSILON ? dy / distance : speed > EPSILON ? -vy / speed : -1;
+        const radius = target.r + ball.r + SEPARATION;
+        ball.x = clamp(target.x + nx * radius, edge, right);
+        ball.y = clamp(target.y + ny * radius, edge, bottom);
+
+        const normal = vx * nx + vy * ny;
+        if (normal >= -EPSILON) continue;
+        impactVibration(-normal);
+        recordCollision(ball, speed);
+        if (target === core || target === twin) {
+          const outward = Math.max(105, -normal * .94), tangent = (-vx * ny + vy * nx) * .985;
+          const scale = Math.min(1, maxBallSpeed() / Math.hypot(outward, tangent));
+          ball.vx = (nx * outward - ny * tangent) * scale;
+          ball.vy = (ny * outward + nx * tangent) * scale;
+          coreImpact(ball, target, nx, ny, speed);
+        } else {
+          ball.vx = (vx - 2 * normal * nx) * pegKeep;
+          ball.vy = (vy - 2 * normal * ny) * pegKeep;
+          if (has('E3') && !ball.chaosUsed) {
+            ball.chaosUsed = true;
+            const angle = Math.atan2(ny, nx) + random(-1.25, 1.25);
+            const launchSpeed = clamp(speed * SKILLS.E3.values.speed, 105, maxBallSpeed());
+            ball.vx = Math.cos(angle) * launchSpeed;
+            ball.vy = Math.sin(angle) * launchSpeed;
+            spark(ball.x, ball.y, angle, '#d9b6ff');
+          }
+          pegImpact(ball, target, speed);
+        }
+      } else {
+        if (wallTime > contact) break;
+        const hitX = tx <= wallTime + EPSILON, hitY = ty <= wallTime + EPSILON;
+        const keep = hitX && hitY ? wallKeep * wallKeep : wallKeep;
+        if (hitX) ball.x = vx < 0 ? edge + SEPARATION : right - SEPARATION;
+        if (hitY) ball.y = vy < 0 ? edge + SEPARATION : bottom - SEPARATION;
+        ball.vx = (hitX ? -vx : vx) * keep;
+        ball.vy = (hitY ? -vy : vy) * keep;
+        impactVibration(Math.hypot(hitX ? vx : 0, hitY ? vy : 0));
+        recordCollision(ball, Math.sqrt(speed2), Number(hitX) + Number(hitY));
+      }
+    }
+    ball.x = clamp(ball.x, edge, right);
+    ball.y = clamp(ball.y, edge, bottom);
+  }
+
+  function moveBall(ball, duration, slow) {
+    if (ball.entry > 0) {
+      const entryTime = Math.min(duration, ball.entry);
+      ball.x += ball.vx * entryTime;
+      ball.y += ball.vy * entryTime;
+      ball.entry -= entryTime;
+      duration -= entryTime;
+    }
+    if (duration <= 0) return;
+    const dt = Math.min(duration, ball.life / slow);
+    applyGravity(ball, dt);
+    sweep(ball, dt);
+    for (const zone of rings) {
+      if ((ball.ringCd || 0) <= simTime && (ball.x - zone.x) ** 2 + (ball.y - zone.y) ** 2 < zone.r ** 2) {
+        const speed = Math.hypot(ball.vx, ball.vy);
+        if (speed > 1) {
+          const boosted = Math.min(maxBallSpeed(), speed * 1.3);
+          ball.vx *= boosted / speed; ball.vy *= boosted / speed;
+          ball.ringCd = simTime + .5;
+          spark(ball.x, ball.y, Math.atan2(ball.vy, ball.vx), '#8ef6ff');
+        }
+      }
+    }
+    for (const portal of portals) {
+      if ((ball.portalCd || 0) > simTime) continue;
+      for (const [fx, fy, tx2, ty2] of [[portal.ax, portal.ay, portal.bx, portal.by], [portal.bx, portal.by, portal.ax, portal.ay]]) {
+        if ((ball.x - fx) ** 2 + (ball.y - fy) ** 2 < portal.r ** 2) {
+          ball.x = tx2; ball.y = ty2;
+          ball.portalCd = simTime + .35;
+          spark(tx2, ty2, Math.atan2(ball.vy, ball.vx), '#dcb0ff');
+          break;
+        }
+      }
+    }
+    ball.life = Math.max(0, ball.life - dt * slow);
+  }
+
+  function resultForWave(wave) {
+    const combo = comboFor(wave.collisions), gold = goldEffect(), ignition = SKILLS.E5.values;
+    const collisionYield = (wave.damage * coreRate() + wave.speedReward + wave.pegReward) * impactMultiplier();
+    const lucky = has('D1') && collisionYield > 0 && Math.random() < SKILLS.D1.values.chance;
+    const ignited = has('E5') && wave.collisions >= ignition.hits;
+    const goldenMultiplier = wave.golden && gold ? gold.reward : 1;
+    const ignitionMultiplier = ignited ? ignition.reward : 1;
+    const compound = money(state.avgWave * effect('D7','share') / netIncome(1));
+    const reward = money(collisionYield * combo * wave.lastHit * (lucky ? 2 : 1) *
+      goldenMultiplier * ignitionMultiplier * productionMultiplier() + compound);
+    return {
+      number:wave.number, collisions:wave.collisions, damage:wave.damage, pegReward:wave.pegReward, combo,
+      lastHit:wave.lastHit, lucky, golden:wave.golden, goldenMultiplier, ignited, ignitionMultiplier,
+      reinforcements:wave.reinforcements, compound, reward
+    };
+  }
+
+  function settleWaves() {
+    for (const wave of waves) {
+      state.results.push(wave.forcedResult || resultForWave(wave));
+      if (wave.boosted) state.burstLeft--;
+      state.waveNumber = wave.number;
+    }
+    waves.length = 0;
+    waveState = SETTLEMENT;
+    speedNotice.hidden = true;
+    save();
+    paint();
+  }
+
+  function advanceWaveTimers(now) {
+    for (const wave of waves) {
+      if (!waveInPlay(wave)) continue;
+      const elapsed = now - wave.startedAt;
+      if (elapsed >= WAVE_TIMEOUT_MS) {
+        for (let i = balls.length - 1; i >= 0; i--) {
+          if (balls[i].wave === wave) balls.splice(i, 1);
+        }
+        wave.live = 0;
+        wave.shotIndex = wave.shots.length;
+        wave.forcedResult = resultForWave(wave);
+      } else if (elapsed >= WAVE_SPEEDUP_MS && wave.speed === 1) {
+        wave.speed = WAVE_SPEED;
+        speedNotice.hidden = false;
+        speedNotice.classList.remove('play');
+        void speedNotice.offsetWidth;
+        speedNotice.classList.add('play');
+      }
+    }
+    if (waves.length && !activeWave()) settleWaves();
+  }
+
+  function step() {
+    const slow = fieldTimeScale(), fieldDuration = STEP * slow, duration = fieldDuration * .8;
+    simTime += fieldDuration;
+    const reinforcementWave = has('F1') && waveState === BOUNCING ? activeWave() : null;
+    const passes = waves.some(acceleratedWave) ? WAVE_SPEED : 1;
+
+    for (let pass = 0; pass < passes; pass++) {
+      for (const wave of waves) {
+        if (pass >= wave.speed || wave.shotIndex === wave.shots.length) continue;
+        wave.shotTime += duration;
+        while (wave.shotIndex < wave.shots.length) {
+          const shot = wave.shots[wave.shotIndex];
+          if (wave.shotTime + EPSILON < shot.at || !reserveBallSlot()) break;
+          spawnBall(wave, shot);
+          wave.shotIndex++;
+        }
+      }
+      if (waveState === SHOOTING && waves[0].shotIndex === waves[0].shots.length) waveState = BOUNCING;
+
+      for (let i = 0; i < balls.length;) {
+        const ball = balls[i];
+        if (pass >= (ball.wave?.speed ?? 1)) {
+          i++;
+          continue;
+        }
+        moveBall(ball, duration, slow);
+        if (ball.life > EPSILON) i++;
+        else {
+          if (ball.wave) ball.wave.live--;
+          balls.splice(i, 1);
+        }
+      }
+    }
+
+    if (reinforcementWave) advanceReinforcements(fieldDuration, activeWave() || reinforcementWave);
+    if (waveState === BOUNCING && !activeWave()) settleWaves();
+  }
+
+  function animateRewardAmounts(panel, amounts) {
+    const previousFrame = rewardFrames.get(panel);
+    if (previousFrame !== undefined) cancelAnimationFrame(previousFrame);
+
+    const clear = () => {
+      for (const [element] of amounts) {
+        element.style.removeProperty('--reward-roll');
+        element.style.removeProperty('--reward-text');
+        element.style.removeProperty('--reward-shadow');
+      }
+      rewardFrames.delete(panel);
+    };
+
+    clear();
+    if (reducedMotion.matches || !amounts.some(([, amount]) => amount > 0)) return;
+    for (const [element] of amounts) {
+      element.style.setProperty('--reward-text', 'transparent');
+      element.style.setProperty('--reward-shadow', 'none');
+    }
+
+    const startedAt = performance.now();
+    const update = now => {
+      const part = clamp((now - startedAt) / 650, 0, 1);
+      const closed = panel === offline ? !offline.open : panel.hidden;
+      if (part >= 1 || closed || reducedMotion.matches) {
+        clear();
+        return;
+      }
+      const eased = 1 - (1 - part) ** 3;
+      for (const [element, amount] of amounts) {
+        element.style.setProperty('--reward-roll', `"+${fmt(amount * eased)} SD"`);
+      }
+      rewardFrames.set(panel, requestAnimationFrame(update));
+    };
+    update(startedAt);
+  }
+
+  function openResult() {
+    const result = state.results[0];
+    if (!result || !resultPanel.hidden) return;
+    const labels = [];
+    if (result.golden) labels.push('黄金');
+    if (result.reinforced) labels.push('强化');
+    if (result.overload) labels.push('过载');
+    $('result-title').textContent = [`第 ${result.number} 波结算`, ...labels].join(' · ');
+    $('result-collisions').textContent = `${result.collisions} 次`;
+    $('result-combo').textContent = `×${result.combo.toFixed(2)}`;
+    $('result-damage').textContent = fmt(result.damage);
+    $('result-peg-reward').textContent = `${fmt(netIncome(result.pegReward))} SD`;
+    $('result-last').textContent = result.lastHit > 1 ? `暴击 ×${num(result.lastHit,1)}` : '未触发';
+    $('result-last').classList.toggle('critical', result.lastHit > 1);
+    $('result-lucky').hidden = !result.lucky;
+    $('result-golden').hidden = !result.golden;
+    $('result-golden-value').textContent = `产出 ×${num(result.goldenMultiplier)}`;
+    $('result-ignited').hidden = !result.ignited;
+    $('result-ignition-value').textContent = `引爆 +${pct(result.ignitionMultiplier - 1)}`;
+    $('result-reinforcements').hidden = result.reinforcements <= 0;
+    $('result-reinforcement-count').textContent = `${result.reinforcements} 颗`;
+    $('result-compound').hidden = !result.compound;
+    $('result-compound-value').textContent = `+${fmt(netIncome(result.compound))} SD`;
+    const reward = netIncome(result.reward), rewardValue = $('result-reward');
+    rewardValue.textContent = `+${fmt(reward)} SD`;
+    resultAdButton.hidden = reward <= state.avgWave;
+    if (!returnFocus && app.contains(document.activeElement)) returnFocus = document.activeElement;
+    app.inert = true;
+    resultPanel.hidden = false;
+    $('result-claim').focus({preventScroll:true});
+    animateRewardAmounts(resultPanel, [[rewardValue, reward]]);
+  }
+
+  function flyReward(from, reward) {
+    if (reducedMotion.matches || reward <= 0 || !Element.prototype.animate) return;
+    const wallet = $('balance').getBoundingClientRect(), flight = document.createElement('span');
+    flight.className = 'flight mono';
+    flight.setAttribute('aria-hidden', 'true');
+    flight.textContent = `+${fmt(reward)} ✦`;
+    document.body.append(flight);
+    const x = from.left + from.width / 2 - flight.offsetWidth / 2, y = from.top + from.height / 2;
+    const toX = wallet.left + Math.min(wallet.width / 2, 50), toY = wallet.top + wallet.height / 2;
+    const animation = flight.animate([
+      {transform:`translate(${x}px,${y}px) scale(1.04)`, opacity:1},
+      {transform:`translate(${(2*x + toX)/3 + 24}px,${(y + toY)/2}px) scale(.86)`, opacity:.95, offset:.48},
+      {transform:`translate(${toX}px,${toY}px) scale(.30)`, opacity:0}
+    ], {duration:470, easing:'ease-in-out'});
+    animation.onfinish = animation.oncancel = () => flight.remove();
+  }
+
+  function dismissResult(multiplier = 1) {
+    if (adPlaying || resultPanel.hidden || !state.results.length) return;
+    const from = $('result-reward').getBoundingClientRect();
+    const result = state.results.shift(), reward = money(result.reward * multiplier);
+    resultPanel.hidden = true;
+    app.inert = false;
+    const paid = credit(reward);
+    state.recentWaves.push(reward / productionMultiplier());
+    if (state.recentWaves.length > AVG_WINDOW) state.recentWaves.shift();
+    refreshAverage();
+    if (!state.results.length) waveState = IDLE;
+    save();
+    paint();
+    if (waveState === IDLE) {
+      if (returnFocus && !returnFocus.disabled && !returnFocus.hidden) returnFocus.focus({preventScroll:true});
+      returnFocus = null;
+    }
+    flyReward(from, paid);
+    if (result.lastHit > 1 || result.lucky || result.ignited) tone(true);
+    maybeSkillUpPopup(result.number);
+    showPendingPanel();
+  }
+
+  resultAdButton.onclick = async () => {
+    const result = state.results[0];
+    if (paused || adPlaying || resultPanel.hidden || resultAdButton.hidden || !result) return;
+    const reward = netIncome(result.reward * REWARD_AD_MULTIPLIER);
+    const completed = await showRewardAd(`四倍领取本波星尘 · ${fmt(reward)} SD`, true);
+    if (state.results[0] === result) dismissResult(completed ? REWARD_AD_MULTIPLIER : 1);
+  };
+  $('result-claim').onclick = () => dismissResult();
+  resultPanel.onclick = event => {
+    if (event.target === resultPanel) dismissResult();
+  };
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !resultPanel.hidden && !adPlaying) {
+      event.preventDefault();
+      dismissResult();
+    }
+  });
+
+  function showPendingPanel() {
+    if (paused || blocksGame() || !resultPanel.hidden) return;
+    if (waveState === SETTLEMENT && state.results.length) {
+      openResult();
+      return;
+    }
+    const reward = offlineReward();
+    if (reward <= 0 && !offlineReport) return;
+    let note = `副炮离线收益 ${fmt(netIncome(state.pending))} SD。`;
+    const report = offlineReport || {
+      unlocked:has('C1'), enabled:state.sideEnabled, dps:estimateSideDps(), efficiency:offlineEfficiency()
+    };
+    if (!report.unlocked) note += '副炮未解锁。';
+    else if (!report.enabled) note += '副炮已关闭。';
+    else note += `按副炮 ${fmt(netIncome(report.dps))} SD／秒、效率 ${pct(report.efficiency)} 估算，最多结算 8 小时。`;
+    if (state.offlineCarry) note += `另有 ${fmt(netIncome(state.offlineCarry))} SD 待领取。`;
+    $('offline-note').textContent = note;
+    $('claim-label').textContent = reward > 0 ? '领取' : '关闭';
+    const claimValue = $('claim-value'), doubleValue = $('double-value');
+    const claimAmount = netIncome(reward), doubleAmount = netIncome(reward * REWARD_AD_MULTIPLIER);
+    claimValue.hidden = $('double').hidden = reward <= 0;
+    claimValue.textContent = `+${fmt(claimAmount)} SD`;
+    doubleValue.textContent = `+${fmt(doubleAmount)} SD`;
+    offline.showModal();
+    syncWaveClock();
+    animateRewardAmounts(offline, [[claimValue, claimAmount], [doubleValue, doubleAmount]]);
+  }
+
+  function paint(now = Date.now()) {
+    const current = phases[state.phase], next = phases[state.phase + 1];
+    const progressPart = next ? clamp((state.total - current.at) / (next.at - current.at), 0, 1) : 1;
+    progressFill.style.transform = `scaleX(${progressPart})`;
+    progress.style.setProperty('--stage-progress', String(progressPart));
+    progress.setAttribute('aria-valuenow', (progressPart * 100).toFixed(1));
+    $('balance').textContent = fmt(state.sd);
+    $('average').textContent = `${fmt(state.avgWave)} SD`;
+    $('next').textContent = next ? `距${next.name} ${fmt(next.at - state.total)} SD` : `累计 ${fmt(state.total)} SD`;
+
+    const remaining = REBIRTH_THRESHOLD - state.total, ready = remaining <= 0;
+    const rebirthProgress = ready ? '可重铸' : `还差 ${fmt(remaining)} SD`;
+    const crystals = state.rebirthCrystals, summary = $('rebirth-summary');
+    const summaryText = `${crystals} 颗结晶 · 产出 +${pct(rebirthBonus(crystals))} · ${rebirthProgress}`;
+    $('rebirth-open').dataset.ready = String(ready);
+    if (summary.textContent !== summaryText) summary.textContent = summaryText;
+
+    const first = waves[0], second = waves[1], waveReadout = $('wave-readout'), liveReadout = $('live-readout');
+    if (first) {
+      const label = second ? `第 ${first.number}／${second.number} 波` : `第 ${first.number} 波`;
+      const action = waves.some(wave => wave.shotIndex < wave.shots.length) ? '连射中' : '弹射中';
+      const golden = waves.some(wave => wave.golden);
+      waveReadout.textContent = `${label} · ${action}${golden ? ' · 黄金' : ''}`;
+      waveReadout.classList.toggle('golden', golden);
+      const hits = waves.reduce((sum, wave) => sum + wave.collisions, 0);
+      const liveText = `${hits} 次碰撞${second ? '' : ` · 连击 ×${comboFor(hits).toFixed(2)}`}`;
+      if (liveReadout.textContent !== liveText) {
+        const comboChanged = !second && liveReadout.textContent.includes(' · 连击 ×');
+        liveReadout.textContent = liveText;
+        comboAnimation?.cancel();
+        comboAnimation = null;
+        if (comboChanged && !reducedMotion.matches && typeof liveReadout.animate === 'function') {
+          comboAnimation = liveReadout.animate([
+            {transform:'scale(1)'},
+            {transform:'scale(1.09)',offset:.32},
+            {transform:'scale(.985)',offset:.73},
+            {transform:'scale(1)'}
+          ], {duration:230,easing:'ease-out'});
+        }
+      }
+    } else {
+      const nextWave = state.waveNumber + 1;
+      const golden = waveState === SETTLEMENT ? Boolean(state.results[0]?.golden) : isGolden(nextWave);
+      waveReadout.textContent = waveState === SETTLEMENT ? '波次结算' :
+        `第 ${nextWave} 波 · ${golden ? '黄金就绪' : '就绪'}`;
+      waveReadout.classList.toggle('golden', golden);
+      comboAnimation?.cancel();
+      comboAnimation = null;
+      liveReadout.textContent = `核心倍率 ×${fmt(coreRate() * impactMultiplier() * productionMultiplier())}`;
+    }
+    $('ball-readout').textContent = `${balls.length} / ${BALL_LIMIT}`;
+    $('flash-readout').hidden = !flashes();
+    $('reinforcement-readout').hidden = !has('F1');
+    if (has('F1')) {
+      const seconds = Math.max(0, Math.ceil(reinforcementInterval() - state.reinforceClock - EPSILON));
+      $('reinforcement-readout').textContent = state.reinforcePending ?
+        `援军 ${state.reinforcePending} 颗待入场` : `援军 ${seconds ? `${seconds} 秒` : '就绪'}`;
+    }
+
+    $('launch').disabled = waveState !== IDLE;
+    $('launch-name').textContent = waveState === IDLE ? '蓄能发射' : waveState === SETTLEMENT ? '结算中' : '发射冷却';
+    $('launch-count').textContent = `${launchCount()} 颗／波`;
+    $('overlap').hidden = !canOverlap();
+
+    $('tree-count').textContent = `${state.unlockedSkills.length} / ${skills.length} 已解锁`;
+    $('tree-open').dataset.available = String(skills.some(canBuy));
+    $('auto').disabled = !has('C1');
+    $('auto').setAttribute('aria-pressed', String(has('C1') && state.sideEnabled));
+    $('auto-name').textContent = has('C1') ? `副炮 · ${state.sideEnabled ? '开' : '关'}` : '副炮 · 未解锁';
+    if (has('C1')) {
+      const count = effect('C8','count',1), notes = [`${num(sideInterval())} 秒／${count} 颗`];
+      if (has('C3')) notes.push(state.sideRecycle === SKILLS.C3.values.normal ? '强化就绪' :
+        `强化 ${state.sideRecycle}/${SKILLS.C3.values.normal}`);
+      if (has('C7')) notes.push(state.sideBurst ? `过载连发 ${state.sideBurst}` :
+        `过载 ${state.sideOverload}/${SKILLS.C7.values.every}`);
+      $('auto-note').textContent = notes.join(' · ');
+    } else $('auto-note').textContent = '解锁自动发射架';
+
+    $('burst').disabled = state.burstLeft > 0;
+    $('burst-note').textContent = state.burstLeft > 0 ? `引力 +300% · 剩余 ${state.burstLeft} 波` : '广告 · 引力 +300% · 3 波';
+    resetDay(now);
+    $('kit').disabled = !state.avgWave || state.kits >= DAILY_KITS;
+    const kitStock = `${DAILY_KITS - state.kits} / ${DAILY_KITS}`;
+    $('kit-note').textContent = !state.avgWave ? `完成一波后可用 · ${kitStock}` :
+      `${fmt(netIncome(kitReward()))} SD · 今日 ${kitStock}`;
+  }
+
+  const stars = Array.from({length:STAR_COUNT}, () => ({
+    x:random(15, W - 15), y:random(15, H - 15), r:random(.48, 1.45), a:random(0, TAU)
+  }));
+
+  function resize() {
+    const {width, height} = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.max(1, Math.round(width * dpr));
+    canvas.height = Math.max(1, Math.round(height * dpr));
+    fit = Math.min(canvas.width / W, canvas.height / H);
+    offsetX = (canvas.width - W * fit) / 2;
+    offsetY = (canvas.height - H * fit) / 2;
+    sky = null;
+  }
+
+  function dot(x, y, radius, color, alpha = 1) {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function ring(x, y, rx, ry, angle, color, alpha = 1, width = 1, from = 0, to = TAU) {
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, angle, from, to);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function halo(x, y, radius, color, alpha) {
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    gradient.addColorStop(0, color);
+    gradient.addColorStop(1, 'transparent');
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
+    ctx.globalAlpha = 1;
+  }
+
+  function spiral(x, y, radius, t, arms, color, edge, tilt) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    for (let arm = 0; arm < arms; arm++) {
+      ctx.beginPath();
+      for (let i = 0; i <= 30; i++) {
+        const part = i / 30, r = radius * (.09 + .91 * part);
+        const angle = t + arm * TAU / arms + 5.1 * part;
+        const px = Math.cos(angle) * r, py = Math.sin(angle) * r * .61;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.globalAlpha = .17;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(2, radius * .083);
+      ctx.stroke();
+      ctx.globalAlpha = .57;
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = Math.max(.7, radius * .009);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawSpace(t) {
+    const phase = phases[state.phase], {x, y} = core;
+    for (const star of stars) dot(star.x, star.y, star.r, phase.dust, .39 + .17 * Math.sin(star.a + t * 1.5));
+    if (state.phase === 0) {
+      ring(x,y,75,75,0,phase.dust,.15);
+      ring(x,y,118,118,0,phase.dust,.11);
+      ring(x,y,161,161,0,phase.dust,.17,1,-.24,.33);
+      ring(x,y,161,161,0,phase.dust,.17,1,Math.PI-.24,Math.PI+.33);
+    } else if (state.phase === 1) {
+      ring(x,y,163,64,-.27,'#ff9667',.35,2);
+      ring(x,y,141,47,-.27,'#ffb37d',.22);
+      ring(x,y,176,72,-.27,'#ff795c',.16);
+      for (let i = 0; i < 6; i++) {
+        const a = i * TAU / 6 + t * (.22 + .015 * i);
+        const dx = Math.cos(a) * 161, dy = Math.sin(a) * 62;
+        dot(x + .964 * dx + .267 * dy, y - .267 * dx + .964 * dy, 1.8 + i % 2, '#ffb18a', .77);
+      }
+    } else if (state.phase === 2) {
+      spiral(x,y,173,t*.38,3,'#9870ff','#d4bdff',-.25);
+    } else if (state.phase === 3) {
+      ctx.setLineDash([5,8]);
+      ctx.lineDashOffset = -t * 20;
+      for (let i = 0; i < 3; i++) ring(x,y,112+i*21,45+i*13,-.5+i*.5,phase.dust,.24);
+      ctx.setLineDash([]);
+      for (let i = 0; i < 3; i++) {
+        const a = t * (.21 + i * .055) + i * TAU / 3, tilt = -.5 + i * .5;
+        const dx = Math.cos(a) * (112 + i * 21), dy = Math.sin(a) * (45 + i * 13);
+        const px = x + Math.cos(tilt) * dx - Math.sin(tilt) * dy;
+        const py = y + Math.sin(tilt) * dx + Math.cos(tilt) * dy;
+        ctx.fillStyle = '#6de1fe96';
+        ctx.fillRect(px - 9, py - 1.5, 18, 3);
+        dot(px, py, 2.8, '#fff2c6');
+      }
+    } else {
+      const originalPalette = state.phase === 4;
+      halo(91,144,130,originalPalette ? '#d95ed4' : phase.glow,.32);
+      halo(326,311,147,originalPalette ? '#6366ff' : phase.accent,.34);
+      halo(108,365,113,originalPalette ? '#49cdee' : phase.dust,.23);
+      spiral(x,y,158,-t*.39,4,originalPalette ? '#ee79e9' : phase.glow,originalPalette ? '#e9c1ff' : phase.dust,-.38);
+    }
+  }
+
+  function surface(radius, colors) {
+    const gradient = ctx.createRadialGradient(-radius * .28, -radius * .33, 1, 0, 0, radius);
+    gradient.addColorStop(0, colors[0]);
+    gradient.addColorStop(.58, colors[1]);
+    gradient.addColorStop(1, colors[2]);
+    dot(0, 0, radius, gradient);
+  }
+
+  function drawCore(t) {
+    const phase = phases[state.phase], r = core.r;
+    ctx.save();
+    ctx.translate(core.x, core.y);
+    halo(0,0,r*2.65,phase.glow,.38 + pulse*.21);
+    if (flashes()) {
+      const brightness = reducedMotion.matches ? .75 : .70 + .22 * Math.sin(t * 25);
+      ring(0,0,r*1.40,r*1.40,0,'#ffe899',brightness,2.7);
+      ring(0,0,r*1.63,r*1.63,0,'#ffe8ab',.32,1.3);
+    }
+    if (state.phase === 0) {
+      surface(r,['#e5f5ff','#667e92','#263247']);
+      spiral(0,0,r*.97,t*1.4,4,'#d9efff','#e6f2ff',-.24);
+      dot(0,0,r*.11,'#f3fcff',.85);
+    } else if (state.phase === 1) {
+      for (let i = 0; i < 4; i++) ring(0,0,r*(1.12+.045*i),r*.85,t*.62+i*TAU/4,'#ff9b5c',.76,1.6,-.6,.72);
+      surface(r,['#fff7c3','#ff9b48','#a83340']);
+      spiral(0,0,r*.91,t*.97,3,'#f99543','#ffe6ad',-.4);
+    } else if (state.phase < 4) {
+      ring(0,0,r*1.62,r*.56,-.32,phase.accent,.46,5);
+      dot(0,0,r,'#050612');
+      ring(0,0,r,r,0,phase.accent,.8,1.25);
+      ring(0,0,r*1.62,r*.56,-.32,phase.accent,.94,2.4,0,Math.PI);
+      if (state.phase === 3) {
+        for (let i = 0; i < 3; i++) ring(0,0,r*1.50,r*.72,t*.42+i*TAU/3,'#ffe0a0',.62,1.2);
+      }
+    } else {
+      const originalPalette = state.phase === 4;
+      surface(r,originalPalette ? ['#fffaff','#e6adff','#7654ca'] : [phase.dust,phase.glow,phase.sky[0]]);
+      spiral(0,0,r*.93,-t*1.52,4,originalPalette ? '#79eaff' : phase.accent,originalPalette ? '#fff0ff' : phase.dust,.4);
+      for (let i = 0; i < 5; i++) {
+        const color = originalPalette ? `hsl(${(t*53+i*72)%360}, 100%, 77%)` : i % 2 ? phase.accent : phase.dust;
+        ring(0,0,r*(1.23+i*.105),r*(.48+i*.071),t*.62+i*1.12,color,.77,1.55);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawTwin(t) {
+    const r = twin.r;
+    ctx.save();
+    ctx.translate(twin.x, twin.y);
+    halo(0,0,r*2.14,'#a18cff',.34 + pulse*.12);
+    surface(r,['#f4eaff','#9481db','#363259']);
+    spiral(0,0,r*.92,-t*.95,3,'#c9b5ff','#e7dbff',.35);
+    ring(0,0,r,r,0,'#d9c7ff',.79,1.3);
+    ctx.restore();
+  }
+
+  function drawGate(t) {
+    const y = gateY(), color = '#a1edff';
+    halo(core.x,y,27,color,.37);
+    dot(core.x,y,4,'#e5fbff',.85);
+    ring(core.x,y,18,7,0,color,.83,1.7);
+    ring(core.x,y,23,10,0,'#829dff',.52,1.2,t*2,t*2+Math.PI);
+  }
+
+  function drawBoundaries() {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = phases[state.phase].accent;
+    ctx.globalAlpha = .34 + pulse * .26;
+    ctx.strokeRect(WALL, WALL, W - 2 * WALL, H - 2 * WALL);
+    ctx.globalAlpha = .72;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const [x,y,sx,sy] of [[WALL,WALL,1,1],[W-WALL,WALL,-1,1],[W,H-WALL,-1,-1],[WALL,H-WALL,1,-1]]) {
+      const cornerX = x === W ? x - WALL : x;
+      ctx.moveTo(cornerX + sx * 16, y);
+      ctx.lineTo(cornerX, y);
+      ctx.lineTo(cornerX, y + sy * 16);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawTurret(cannon, ms) {
+    const main = cannon === turret, base = main ? 10 : 6.5, barrel = cannon.barrel;
+    const color = main ? state.burstLeft ? '#dcb3ff' : phases[state.phase].accent :
+      state.sideEnabled ? '#90f5cc' : '#657789';
+    halo(cannon.x,cannon.y,base*2.4,color,.25);
+    if (main) {
+      for (const wave of waves) {
+        if (wave.shotIndex >= wave.shots.length) continue;
+        ctx.save();
+        ctx.globalAlpha = .6;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([3,3]);
+        ctx.beginPath();
+        ctx.moveTo(cannon.x + wave.dx * 10, cannon.y + wave.dy * 10);
+        ctx.lineTo(cannon.x + wave.dx * (barrel + 12), cannon.y + wave.dy * (barrel + 12));
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    ctx.save();
+    ctx.translate(cannon.x, cannon.y);
+    ring(0,0,base*1.4,base*1.4,0,color,.43,1,Math.PI/6,5*Math.PI/6);
+    ctx.rotate(-turretAngle(cannon, ms));
+    ctx.fillStyle = '#1d3245';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = main ? 1.3 : 1;
+    ctx.fillRect(-base/2, 0, base, barrel);
+    ctx.strokeRect(-base/2, 0, base, barrel);
+    ctx.fillStyle = color;
+    ctx.fillRect(-base*.7, barrel-base*.4, base*1.4, base*.4);
+    dot(0,0,base,'#122336');
+    ring(0,0,base,base,0,color,.95,1.4);
+    dot(0,0,base*.36,color,.88);
+    ctx.restore();
+
+    if (cannon.flash > 0) {
+      halo(cannon.flashX,cannon.flashY,base*1.7,color,cannon.flash*.62);
+      dot(cannon.flashX,cannon.flashY,base*.27,'#fbfaff',cannon.flash*.8);
+    }
+  }
+
+  function drawBall(ball, t) {
+    const {x,y,r,vx,vy} = ball;
+    const color = ball.elite ? '#ffd279' : ball.reinforcement ? '#8febff' : ball.small ? '#dfbaff' :
+      ball.reinforced ? '#ffd28a' : ball.secondary ? ball.burstShot ? '#d2ff9b' : '#8cf2ca' :
+      ball.singular || ball.wave?.boosted ? '#d3a7ff' :
+      state.phase === 4 ? `hsl(${(ball.hue + t*57)%360}, 100%, 76%)` : phases[state.phase].accent;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(Math.atan2(vy,vx));
+    ctx.fillStyle = color;
+    ctx.globalAlpha = ball.wave?.boosted || ball.reinforced || ball.reinforcement ? .66 : .34;
+    const trail = r * (state.phase || ball.reinforcement ? 5.7 : 3.9);
+    ctx.beginPath();
+    ctx.moveTo(-trail, 0);
+    ctx.quadraticCurveTo(-r*1.9, -r*.19, r*.16, -r*.77);
+    ctx.lineTo(r*.16, r*.77);
+    ctx.quadraticCurveTo(-r*1.9, r*.19, -trail, 0);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    dot(0,0,r*1.46,color,.43);
+    if (state.phase === 3 && !ball.reinforcement && !ball.singular) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(r*1.42,0);
+      ctx.lineTo(-r*.85,-r);
+      ctx.lineTo(-r*.49,0);
+      ctx.lineTo(-r*.85,r);
+      ctx.closePath();
+      ctx.fill();
+      dot(r*.38,0,r*.44,'#fff8e9');
+    } else {
+      dot(0,0,r,ball.elite || ball.reinforced ? '#fff1cb' : ball.secondary ? '#c5ffeb' : '#f3fbff');
+    }
+    if (ball.singular) ring(0,0,r,r,0,'#dfbaff',.95,1.6);
+    if (ball.elite) ring(0,0,r*1.38,r*1.38,0,'#ffd77e',.94,1);
+    if (ball.charged) ring(0,0,r*1.65,r*1.65,0,'#c0b4ff',.92,1.05);
+    ctx.restore();
+  }
+
+  function draw(t) {
+    ctx.setTransform(fit,0,0,fit,offsetX,offsetY);
+    if (!sky) {
+      const colors = phases[state.phase].sky;
+      sky = ctx.createRadialGradient(core.x,core.y,4,core.x,core.y,H*.73);
+      sky.addColorStop(0,colors[0]);
+      sky.addColorStop(.51,colors[1]);
+      sky.addColorStop(1,colors[2]);
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(-offsetX/fit,-offsetY/fit,canvas.width/fit,canvas.height/fit);
+
+    const animationTime = reducedMotion.matches ? 0 : t, phase = phases[state.phase];
+    ctx.save();
+    if (t < shakeUntil && !reducedMotion.matches) {
+      const power = shakePower * (shakeUntil - t) / .18;
+      ctx.translate(random(-power,power),random(-power,power));
+    }
+    drawSpace(animationTime);
+    for (const ball of balls) {
+      if (ball.entry > 0) drawBall(ball,animationTime);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(WALL,WALL,W - 2*WALL,H - 2*WALL);
+    ctx.clip();
+    if (has('B2')) {
+      for (const well of wells) {
+        halo(well.x,well.y,well.r*1.25,'#937dff',.28);
+        ring(well.x,well.y,well.r,well.r,0,'#b3a5ff',.43,1.2);
+      }
+    }
+    for (const peg of pegs) {
+      const lit = simTime < peg.lit;
+      dot(peg.x,peg.y,peg.r+4,phase.accent,lit ? .45 : .16);
+      dot(peg.x,peg.y,peg.r,phase.sky[0]);
+      ring(peg.x,peg.y,peg.r,peg.r,0,phase.accent,lit ? 1 : .76,1.3);
+      dot(peg.x,peg.y,1.55,phase.dust,.85);
+    }
+    for (const zone of rings) {
+      ring(zone.x, zone.y, zone.r, zone.r, 0, '#8ef6ff', .35 + .15 * Math.sin(animationTime * 3 + zone.x), 1.6);
+      dot(zone.x, zone.y, 2.2, '#8ef6ff', .8);
+    }
+    for (const portal of portals) {
+      ring(portal.ax, portal.ay, portal.r, portal.r, animationTime * 1.4, '#dcb0ff', .85, 2);
+      ring(portal.bx, portal.by, portal.r, portal.r, -animationTime * 1.4, '#dcb0ff', .85, 2);
+      dot(portal.ax, portal.ay, 2.4, '#dcb0ff', .9);
+      dot(portal.bx, portal.by, 2.4, '#dcb0ff', .9);
+    }
+    for (const peg of featurePegs) {
+      if (!peg.active) continue;
+      if (peg.kind === 'mover') {
+        peg.x = peg.baseX + Math.sin(simTime * peg.sp + peg.ph) * peg.amp;
+        const lit = simTime < peg.lit;
+        dot(peg.x, peg.y, peg.r + 4, '#ffd98e', lit ? .5 : .2);
+        dot(peg.x, peg.y, peg.r, '#4a3410');
+        ring(peg.x, peg.y, peg.r, peg.r, 0, '#ffd98e', lit ? 1 : .8, 1.6);
+      } else {
+        const lit = simTime < peg.lit;
+        dot(peg.x, peg.y, peg.r + 4, '#ff9d7a', lit ? .5 : .2);
+        dot(peg.x, peg.y, peg.r, '#3d1d12');
+        ring(peg.x, peg.y, peg.r, peg.r, 0, '#ff9d7a', lit ? 1 : .85, 1.8);
+        dot(peg.x, peg.y, 1.8 + peg.hp * .5, '#ffd2a5', .9);
+      }
+    }
+    drawCore(animationTime);
+    if (has('E2')) drawTwin(animationTime);
+    if (has('F9')) drawGate(animationTime);
+    drawTurret(turret, t * 1000);
+    if (has('C1')) drawTurret(sideTurret, t * 1000);
+    for (const ball of balls) {
+      if (ball.entry <= 0) drawBall(ball,animationTime);
+    }
+
+    ctx.textAlign = 'center';
+    for (const effect of effects) {
+      const alpha = Math.min(1, effect.life / (effect.max * .66));
+      if (effect.text) {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = effect.color;
+        ctx.strokeStyle = '#070e1c';
+        ctx.lineWidth = 2.7;
+        ctx.font = `700 ${effect.terminal ? 19 : 12}px ui-monospace,monospace`;
+        ctx.strokeText(effect.text,effect.x,effect.y);
+        ctx.fillText(effect.text,effect.x,effect.y);
+        ctx.globalAlpha = 1;
+      } else if (effect.explosion) {
+        const radius = 6 + 31 * (1 - effect.life/effect.max);
+        ring(effect.x,effect.y,radius,radius,0,effect.color,alpha,1.8);
+        halo(effect.x,effect.y,radius+7,effect.color,alpha*.35);
+        ctx.globalAlpha = alpha * .42;
+        ctx.strokeStyle = effect.color;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(effect.x,effect.y);
+        ctx.lineTo(core.x,core.y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else {
+        dot(effect.x,effect.y,1.45,effect.color,alpha);
+      }
+    }
+    ctx.restore();
+    drawBoundaries();
+    ctx.restore();
+  }
+
+  function animateEffects(elapsed) {
+    const dt = Math.min(elapsed, .10);
+    pulse = Math.max(0, pulse - dt / .23);
+    turret.flash = Math.max(0, turret.flash - dt / .14);
+    sideTurret.flash = Math.max(0, sideTurret.flash - dt / .14);
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const effect = effects[i];
+      effect.life -= dt;
+      if (effect.life <= 0) effects.splice(i, 1);
+      else {
+        effect.x += effect.vx * dt;
+        effect.y += effect.vy * dt;
+      }
+    }
+  }
+
+  function frame(ms) {
+    if (!paused) {
+      const elapsed = lastFrame ? Math.max(0, (ms - lastFrame) / 1000) : 0;
+      lastFrame = ms;
+      const waveTime = syncWaveClock();
+      animateEffects(elapsed * fieldTimeScale());
+      if (blocksGame()) accumulator = 0;
+      else {
+        advanceWaveTimers(waveTime);
+        accumulator += Math.min(elapsed, .085);
+        while (accumulator >= STEP) {
+          accumulator -= STEP;
+          step();
+        }
+        advanceSideCannon(elapsed);
+      }
+      if (!speedNotice.hidden && !waves.some(acceleratedWave)) speedNotice.hidden = true;
+      showPendingPanel();
+      updateTurretRates(ms);
+      draw(ms / 1000);
+      if (ms >= nextPaint) {
+        paint();
+        nextPaint = ms + 90;
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function pause() {
+    if (paused) return;
+    save();
+    paused = true;
+    syncWaveClock();
+    lastFrame = accumulator = 0;
+  }
+
+  function resume() {
+    if (!paused || document.hidden) return;
+    const now = Date.now();
+    accountOffline(now);
+    paused = false;
+    syncWaveClock();
+    lastFrame = accumulator = 0;
+    save();
+    paint(now);
+    showPendingPanel();
+  }
+
+  document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
+  window.addEventListener('pagehide', pause);
+  window.addEventListener('pageshow', resume);
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(resize).observe($('arena'));
+    new ResizeObserver(renderCamera).observe(treeScroll);
+  } else {
+    window.addEventListener('resize', () => { resize(); renderCamera(); });
+  }
+
+  refreshGeometry();
+  resize();
+  refreshAverage();
+  accountOffline(start);
+  applyTheme();
+  soundLabel();
+  speedNotice.textContent = `${WAVE_SPEED}x`;
+  speedNotice.setAttribute('aria-label', `当前波次 ${WAVE_SPEED} 倍速`);
+  save();
+  paint();
+  draw(performance.now() / 1000);
+  showPendingPanel();
+  setInterval(() => { if (!paused) save(); }, 5000);
+  requestAnimationFrame(frame);
+
+  // ===== 排行榜（TapTap 累计星尘榜）+ 每 10 波广告升技能 =====
+  const LB_ID = 'u4qr2j53caiu5zl7c8';
+  function lbManager() {
+    try { return window.tap && typeof window.tap.getLeaderboardManager === 'function' ? window.tap.getLeaderboardManager() : null; }
+    catch (error) { return null; }
+  }
+  function submitLbScore() {
+    const manager = lbManager();
+    if (!manager) return;
+    const score = Math.floor(Math.log10(1 + state.lifetimeTotal) * 10000);
+    if (!(score > state.lbSubmitted)) return;
+    try {
+      manager.submitScores({scores:[{leaderboardId:LB_ID, score}], callback:{
+        onSuccess:() => { state.lbSubmitted = score; save(); },
+        onFailure:() => {}
+      }});
+    } catch (error) {}
+  }
+  function showLbFallback() {
+    $('lb-note').textContent = `你的历史累计星尘：${fmt(state.lifetimeTotal)} SD，星尘指数 ${Math.floor(Math.log10(1 + state.lifetimeTotal) * 10000)} 点。排行榜会在 TapTap 客户端内打开，按星尘指数排名（指数由历史累计星尘换算）。`;
+    lbDialog.showModal();
+  }
+  $('lb-close').onclick = () => lbDialog.close();
+  lbDialog.addEventListener('close', () => syncWaveClock());
+  $('lb-open').onclick = () => {
+    const manager = lbManager();
+    if (!manager) { showLbFallback(); return; }
+    submitLbScore();
+    try {
+      manager.openLeaderboard({leaderboardId:LB_ID, collection:'public', callback:{
+        onSuccess:() => {},
+        onFailure:() => showLbFallback()
+      }});
+    } catch (error) { showLbFallback(); }
+  };
+
+  let skillUpTarget = null;
+  function maybeSkillUpPopup(waveNumber) {
+    if (!waveNumber || waveNumber % 10 !== 0 || waveNumber <= state.lastAdPopupWave) return;
+    state.lastAdPopupWave = waveNumber;
+    const eligible = skills.filter(node => node.id !== 'ROOT' && node.level > 0 && node.level < MAX_LEVEL);
+    if (!eligible.length) { save(); return; }
+    skillUpTarget = eligible[Math.floor(Math.random() * eligible.length)];
+    const target = skillUpTarget, milestone = waveNumber;
+    setTimeout(() => {
+      if (paused || adPlaying || skillup.open) return;
+      if (offline.open || rebirth.open || ad.open || tree.open || lbDialog.open) return;
+      if (target.level >= MAX_LEVEL) return;
+      $('skillup-note').textContent = `第 ${milestone} 波达成！看广告可让技能「${target.name}」免费升一级（Lv.${target.level} → Lv.${target.level + 1}）。`;
+      skillup.showModal();
+    }, 500);
+    save();
+  }
+  $('skillup-skip').onclick = () => skillup.close();
+  skillup.addEventListener('close', () => syncWaveClock());
+  $('skillup-watch').onclick = async () => {
+    const node = skillUpTarget;
+    skillup.close();
+    if (!node || node.level >= MAX_LEVEL) return;
+    const completed = await showRewardAd(`免费升级技能「${node.name}」一级`);
+    if (!completed || node.level >= MAX_LEVEL) return;
+    const oldLife = effect('B7','seconds');
+    node.level++;
+    node.values = valuesAt(node, node.level);
+    state.skillLevels[node.id] = node.level;
+    if (node.id === 'B5' || node.id === 'B8' || node.id === 'E2' || node.id === 'A10') refreshGeometry();
+    if (node.id === 'B7') { const added = node.values.seconds - oldLife; for (const ball of balls) ball.life += added; }
+    save();
+    paint();
+  };
+})();
+</script>
+</body>
+</html>
