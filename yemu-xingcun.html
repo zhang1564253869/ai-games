@@ -13,13 +13,16 @@
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;border-radius:0 !important}
 html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
-  font-family:FusionPixel,"Courier New",ui-monospace,monospace;user-select:none;-webkit-user-select:none;touch-action:none}
+  font-family:FusionPixel,"Courier New",ui-monospace,monospace;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+/* v3.3：body 只禁横向手势、保留纵向滚动——面板/卡片网格在手机上须能触屏滚动；
+   画布 #game 仍由注入 CSS 单独设 touch-action:none，摇杆拖动不受影响 */
 #game{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
 img.ic{image-rendering:pixelated;vertical-align:middle}
 .hidden{display:none !important}
 
 /* ---------- 通用面板：石板质感、硬边阶梯阴影、无圆角无光晕 ---------- */
-.panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,6,14,.78);z-index:40;padding:10px}
+/* v3.3：safe center——内容高于视口时按 start 对齐、不再把顶部裁出屏；面板自身可纵向滚动 */
+.panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:safe center;background:rgba(5,6,14,.78);z-index:40;padding:10px;overflow-y:auto}
 .box{background:var(--panel);border:4px solid var(--border);
   box-shadow:0 0 0 3px var(--ink), inset 0 0 0 2px #0d0f1f, inset 0 -8px 0 rgba(0,0,0,.28), 8px 8px 0 rgba(0,0,0,.45);
   padding:18px 20px;max-width:min(680px,96vw);width:100%;max-height:94vh;overflow-y:auto;scrollbar-width:thin}
@@ -148,10 +151,34 @@ img.ic{image-rendering:pixelated;vertical-align:middle}
   @keyframes rot{0%,55%{transform:rotate(0deg)}75%,100%{transform:rotate(90deg)}}
 }
 @media (orientation:landscape) and (max-height:500px){
-  #menu .btn{padding:9px;font-size:17px}
-  #menu .col{gap:8px;margin-top:12px}
-  #title{font-size:min(44px,9vw)}
+  /* v3.3 矮屏（手机横屏约 844×390）：标题与按钮组整体压小，菜单须一屏放得下 */
+  #menu .btn{padding:8px;font-size:16px}
+  #menu .col{gap:6px;margin-top:8px}
+  #menu #title{font-size:32px;letter-spacing:6px;line-height:1.2}
+  /* 注：#menu #title 提高特异性——ui.js 注入样式里有 #title{min(72px,12vw)}（v3.2 开始界面），
+     同特异性下后注入的会赢，矮屏必须用更高特异性压回去 */
+  #subtitle{margin:6px 0 2px}
+  #menuGold{margin-top:8px;font-size:15px}
+  #menuFoot{display:none}
   .box{padding:12px 16px}
+  .box h2{font-size:20px;margin-bottom:8px}
+  .btnrow{margin-top:10px}
+  /* v3.3 选角：矮屏改 3 列 × 2 行紧凑卡（图标放左、文字放右、按钮独占底行）；
+     6 张卡信息量大、390px 高一屏塞不下，盒子保留纵向触屏滚动——每张卡横向完整可见、文字不截断 */
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible;padding-bottom:0}
+  .grid>*{min-width:0;flex:none}
+  #chars .box{max-height:96vh}
+  #chars .goldline{font-size:13px;margin:4px 0}
+  #charGrid{touch-action:pan-x pan-y}
+  #charGrid .nf-card{min-width:0;padding:6px 8px;gap:2px 8px;grid-template-columns:34px minmax(0,1fr)}
+  #charGrid .nf-card .nf-icon{grid-row:1 / span 6;grid-column:1;width:34px;height:34px;align-self:start}
+  #charGrid .nf-card strong{font-size:13px}
+  #charGrid .nf-card span, #charGrid .nf-card p{font-size:11px;line-height:1.35}
+  #charGrid .nf-card .nf-action{font-size:11px;padding:3px 8px;grid-column:1 / -1;justify-self:stretch;text-align:center}
+  /* v3.3 HUD：矮屏缩小槽位与暂停键，免得遮挡画面 */
+  #slots{bottom:8px;left:8px}
+  .slot{width:30px;height:30px}
+  #btnPause{bottom:8px;right:8px}
 }
 </style>
 </head>
@@ -939,7 +966,7 @@ const PASSIVES = {
     desc: '敌人阵亡时有概率留下魂火，短暂延迟后引爆溅射周围敌人；暴击击杀留下的魂火几乎立即引爆，炸死敌人可继续连锁。',
     per: [0.30, 0.40, 0.50, 0.65, 0.80],
     fmt: 'percent',
-    soulDmg: [18, 26, 36, 48, 64],
+    soulDmg: [8, 12, 17, 23, 30], // v3.3 大砍：各级有效引爆伤害 < 原表一半（原 [18,26,36,48,64] 的约 44–47%）；只动伤害，不动留魂概率/延迟/连锁
     soulRadius: [62, 66, 70, 75, 82],
   },
   thorns: {
@@ -2222,6 +2249,7 @@ const { Save, Game } = (() => {
       this.nextBossAt = Infinity;
       this.nextAchCheck = 0;
       this.boss = this.bossWarning = this.chestResult = this.result = this.pausedFrom = null;
+      this.chestPending = false; // v3.3：与 chestResult 同步复位（先掷后发的状态位）
       this.pool = null;
       this.win = this.won = this.settled = this.pendingVictory = false;
       this.endless = !!endless;
@@ -2439,15 +2467,15 @@ const { Save, Game } = (() => {
       return true;
     },
 
-    openChest() {
-      if (this.state === "chest" && this.chestResult) return this.chestResult;
+    // v3.3：开箱改为「先掷后发」——拾取时只掷出结果（不发放），玩家点「收下」才发放；
+    // 这样精英宝箱的「看广告刷新」才能在发放前换结果。奖励表与掉落逻辑本身未变。
+    rollChestResult(skipEvolution) {
       const p = this.player;
       if (!p) return null;
-      const recipe = recipes.find(rule => {
+      const recipe = skipEvolution ? null : recipes.find(rule => {
         const item = p.weapons.find(weapon => weapon.id === rule.from);
         return item && item.level >= maxLevel(item.def, 8) && p.passives.some(passive => passive.id === rule.passive);
       });
-      let result;
       if (recipe) {
         const index = p.weapons.findIndex(item => item.id === recipe.from);
         const previous = p.weapons[index];
@@ -2462,28 +2490,69 @@ const { Save, Game } = (() => {
           cooldown: field(upgraded, "cooldown", "cd", "interval") ?? before.cooldown / p.cooldown,
           name: field(upgraded, "name", "title") ?? previous.def.name + " · 进化"
         };
-        p.weapons[index] = newItem(def);
-        p.evolved.add(recipe.from);
-        this.evolutionCount++;
-        result = { ...itemChoice("evolve", recipe.id, def, 1), from: recipe.from, to: recipe.id };
-      } else {
-        const options = this.choicePool();
-        result = options[Math.floor(Math.random() * options.length)];
-        if (result) this.upgradeItem(result.type, result.id);
-        else {
-          this.goldRun += 100;
-          result = { type: "gold", name: "金币", desc: "本局金币 +100", icon: "it_coin", level: 1, amount: 100 };
-        }
+        // _def：发放时据此替换武器（掷出时不改动武器本体）
+        return { ...itemChoice("evolve", recipe.id, def, 1), from: recipe.from, to: recipe.id, _def: def };
       }
-      if (this.state === "chest") this.chestResult = result;
+      const options = this.choicePool();
+      const result = options[Math.floor(Math.random() * options.length)];
+      if (result) return result;
+      return { type: "gold", name: "金币", desc: "本局金币 +100", icon: "it_coin", level: 1, amount: 100 };
+    },
+
+    applyChestResult(result) {
+      if (!result) return false;
+      const p = this.player;
+      if (!p) return false;
+      if (result.evolution) {
+        const index = p.weapons.findIndex(item => item.id === result.from);
+        if (index < 0) return false;
+        p.weapons[index] = newItem(result._def || result.def);
+        p.evolved.add(result.from);
+        this.evolutionCount++;
+      } else if (result.type === "gold") {
+        this.goldRun += result.amount || 100;
+      } else {
+        this.upgradeItem(result.type, result.id);
+      }
+      this.chestPending = false;
       achievementsAt(this);
       refresh();
+      return true;
+    },
+
+    openChest() {
+      if (this.state === "chest" && this.chestResult) return this.chestResult;
+      const result = this.rollChestResult();
+      if (!result) return null;
+      this.chestResult = result;
+      this.chestPending = true;
       return result;
+    },
+
+    // v3.3：精英宝箱「看广告刷新」——重掷一次，换成与当前不同的奖励；
+    // 进化结果是确定性掷出（同状态必出同一进化），重掷时跳过进化分支改从选择池掷；
+    // 奖池仅剩 1 项时 8 次重试后仍可能相同，属正常。
+    rerollChestResult() {
+      if (!this.chestPending || !this.chestResult) return null;
+      const keyOf = r => (r.evolution ? `evo:${r.to}` : `${r.type}:${r.id}`);
+      const curKey = keyOf(this.chestResult);
+      const skipEvo = Boolean(this.chestResult.evolution);
+      let next = null;
+      for (let i = 0; i < 8; i++) {
+        next = this.rollChestResult(skipEvo);
+        if (next && keyOf(next) !== curKey) break;
+      }
+      if (!next) return null;
+      this.chestResult = next;
+      return next;
     },
 
     closeChest() {
       if (this.state !== "chest") return false;
+      // v3.3：收下时才真正发放（bot 直调 closeChest 也同样发放，奖励不丢）
+      if (this.chestPending && this.chestResult) this.applyChestResult(this.chestResult);
       this.chestResult = null;
+      this.chestPending = false;
       this.state = "playing";
       return true;
     },
@@ -4116,7 +4185,7 @@ const { Save, Game } = (() => {
         fx("play", "chest-open", chestAt.x, chestAt.y, { width: 130, height: 72, rate: 1.15 });
         if (chestAt.elite) {
           // v3.2 精英宝箱开箱演出（表现层）：金光爆发 + 稀有音效，随后 UI 播老虎机再亮面板。
-          // 奖励数值/掉落表不动（openChest 已按原表算好并发放）。
+          // v3.3：奖励只掷出未发放（openChest 仅 roll），点「收下」时 closeChest 才发放；刷新在发放前换结果。
           fx("play", "collect-burst", chestAt.x, chestAt.y, { width: 170, height: 130, rate: 1.2, light: 170 });
           fx("levelupPillar", chestAt.x, chestAt.y, 0.9);
           sfx("rare", 0.8);
@@ -5612,22 +5681,25 @@ const { Save, Game } = (() => {
       }
     }
     // v2.9 新实体：油池（地面层）/ 符文 / 魂火 / 石像鬼
+    // v3.3：地面留存特效大幅压暗——只作淡淡指示，不抢主角与敌人
     for (const pool of game.pools) {
       if (!visible(pool.x, pool.y, pool.r + 20)) continue;
       ctx.save();
-      ctx.globalAlpha = 0.55;
+      ctx.globalAlpha = 0.20;
       ctx.fillStyle = "#2b1408";
       circle(ctx, pool.x, pool.y, pool.r);
       ctx.fill();
-      ctx.globalAlpha = 0.85;
+      // v3.3：油池火焰竖起来——fireball 帧是横向彗星（亮头在右），+90° 后亮头在下作火底、
+      // 烟尾朝上，火焰朝上才与火势一致；此前 angle 0 横躺在地上，看着是反的
+      ctx.globalAlpha = 0.32;
       if (typeof FX === "undefined" || !FX.blit ||
-          !FX.blit(ctx, "fireball", pool.x, pool.y, pool.r * 1.15, 0, game.time + pool.x)) {
+          !FX.blit(ctx, "fireball", pool.x, pool.y, pool.r * 0.85, Math.PI / 2, game.time + pool.x)) {
         ctx.fillStyle = "#ff7847";
         circle(ctx, pool.x, pool.y, pool.r * 0.5);
         ctx.fill();
       }
       ctx.restore();
-      if (typeof FX !== "undefined" && FX) FX.lights.push({ x: pool.x, y: pool.y, r: pool.r * 2.4 });
+      if (typeof FX !== "undefined" && FX) FX.lights.push({ x: pool.x, y: pool.y, r: pool.r * 1.6 });
     }
     // v3.2 A 节：时滞领域（紫）/ 沉默音场（金）地面层绘制
     for (const f of game.fields) {
@@ -5638,19 +5710,19 @@ const { Save, Game } = (() => {
         ctx.fillStyle = "#8b5cf6";
         circle(ctx, f.x, f.y, f.r);
         ctx.fill();
-        ctx.globalAlpha = 0.5;
+        ctx.globalAlpha = 0.28;
         ctx.strokeStyle = "#c4b5fd";
         ctx.lineWidth = 2;
         circle(ctx, f.x, f.y, f.r);
         ctx.stroke();
-        ctx.globalAlpha = 0.9;
+        ctx.globalAlpha = 0.35;
         if (typeof FX !== "undefined" && FX.blit) FX.blit(ctx, "rune-circle", f.x, f.y, f.r * 1.1, 0, game.time * 0.3);
       } else {
-        ctx.globalAlpha = 0.12;
+        ctx.globalAlpha = 0.08;
         ctx.fillStyle = "#fbbf24";
         circle(ctx, f.x, f.y, f.r);
         ctx.fill();
-        ctx.globalAlpha = 0.55;
+        ctx.globalAlpha = 0.30;
         ctx.strokeStyle = "#fde68a";
         ctx.lineWidth = 2;
         circle(ctx, f.x, f.y, f.r);
@@ -5662,7 +5734,7 @@ const { Save, Game } = (() => {
       if (!visible(rn.x, rn.y, 60)) continue;
       const armed = rn.age >= rn.arm;
       ctx.save();
-      ctx.globalAlpha = armed ? 0.95 : 0.45;
+      ctx.globalAlpha = armed ? 0.45 : 0.22;
       if (typeof FX === "undefined" || !FX.blit ||
           !FX.blit(ctx, "rune-circle", rn.x, rn.y, rn.aoe * 1.05, 0, game.time * (armed ? 1 : 0.3))) {
         ctx.strokeStyle = rn.color;
@@ -6426,14 +6498,14 @@ const NightfallUI = (function () {
         align-items: stretch;
       }
       #upCards .up-card {
-        height: 100%; overflow: hidden; align-content: start;
+        height: 100%; overflow: visible; align-content: start;
       }
+      /* v3.3：卡名与描述一律完整换行显示，禁止 … 截断关键信息（过长只缩小字号） */
       #upCards .up-card strong {
-        max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        max-width: 100%; white-space: normal; overflow: visible; text-overflow: clip;
       }
       #upCards .up-card .nf-desc {
-        display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
-        overflow: hidden; line-height: 1.45;
+        overflow: visible; line-height: 1.45;
       }
       #levelup .box { overflow-y: hidden; }
       #upCards.picking .up-card { pointer-events: none; }
@@ -6448,8 +6520,11 @@ const NightfallUI = (function () {
       @media (max-height: 520px) {
         #upCards .up-card { padding: .5rem; gap: .22rem; }
         #upCards .up-card .nf-icon { width: 1.3rem; height: 1.3rem; }
-        #upCards .up-card .nf-desc { -webkit-line-clamp: 2; font-size: .86rem; }
+        #upCards .up-card strong { font-size: .95rem; }
+        #upCards .up-card .nf-desc { font-size: .82rem; line-height: 1.45; }
         #levelup h2 { font-size: 1.3rem; margin-bottom: .3rem; }
+        /* v3.3：矮屏描述换行后卡片变高，允许盒子纵向滚动兜底（桌面仍一屏不滚动） */
+        #levelup .box { overflow-y: auto; }
       }
       /* v2.7 升级瞬间屏幕边缘辉光（DOM 阶梯辉光，非 canvas 粒子） */
       #nfGlow {
@@ -6621,6 +6696,8 @@ const NightfallUI = (function () {
       #nfSlot .slot-reel.stop { border-color: var(--nf-gold); }
       #nfSlot .slot-reel img { width: 56px; height: 56px; image-rendering: pixelated; }
       #nfSlot .slot-name { color: var(--nf-gold); font-size: 18px; min-height: 26px; margin-top: 6px; }
+      #nfSlot .slot-refresh { margin-top: 10px; }
+      #nfSlot .slot-err { color: #ff8a94; font-size: 13px; min-height: 18px; margin-top: 4px; }
       #nfSlot .slot-hint { color: var(--nf-muted); font-size: 13px; margin-top: 4px; }
     `;
     document.head.append(style);
@@ -7577,7 +7654,8 @@ const NightfallUI = (function () {
     refresh();
   }
 
-  // v3.2：宝箱面板本体（精英宝箱老虎机播完后也走这里，奖励早已在 core.openChest 里发过）
+  // v3.2：宝箱面板本体（精英宝箱老虎机播完后也走这里）
+  // v3.3：奖励在拾取时只掷出、点「收下」才发放（core.closeChest 发放），刷新在发放前换结果
   function showChestPanel(result) {
     const info = rewardInfo(result ?? {});
     chestEvolution = Boolean(info.evolution);
@@ -7614,8 +7692,9 @@ const NightfallUI = (function () {
   }
 
   // —— v3.2 精英宝箱老虎机 ——
-  // 只做表现层：奖励由 core.openChest() 在拾取瞬间已按原掉落表算好并发放，
+  // 只做表现层：奖励由 core.openChest() 在拾取瞬间按原掉落表掷出（未发放），
   // 这里只把图标转轮滚到实际奖励上再亮面板；全程可点一下跳过，绝不干等。
+  // v3.3：转轮下方加「看广告刷新」——看完广告重掷一次、重新转轮，每箱限 1 次。
   function slotPoolIcons(finalIcon) {
     const pool = [];
     try {
@@ -7668,8 +7747,7 @@ const NightfallUI = (function () {
     eliteSlotResult = result ?? {};
     eliteSlotActive = true;
     if (Game) Game._eliteSlotActive = true;
-    const info = rewardInfo(eliteSlotResult);
-    const pool = slotPoolIcons(info.icon);
+    let slotRefreshUsed = false; // v3.3：每箱限刷新 1 次（本面板实例内）
     clearSlotTimers();
     document.getElementById('nfSlot')?.remove();
 
@@ -7683,9 +7761,10 @@ const NightfallUI = (function () {
     box.append(flash);
     const reelsEl = element('div', 'slot-reels');
     const reelImgs = [];
+    const startPool = slotPoolIcons(rewardInfo(eliteSlotResult).icon);
     for (let i = 0; i < 3; i++) {
       const reel = element('div', 'slot-reel');
-      const img = sprite(pool[i % pool.length]);
+      const img = sprite(startPool[i % startPool.length]);
       if (img) reel.append(img);
       reelImgs.push(img);
       reelsEl.append(reel);
@@ -7693,6 +7772,40 @@ const NightfallUI = (function () {
     box.append(reelsEl);
     const nameEl = element('div', 'slot-name', '…');
     box.append(nameEl);
+    // v3.3 看广告刷新：转轮下方；看完广告重掷、重新转轮；每箱限 1 次，没看完不刷新不扣次数
+    const refreshBtn = button('btn small slot-refresh', '📺 看广告刷新');
+    refreshBtn.id = 'btnSlotRefresh';
+    const refreshErr = element('div', 'slot-err');
+    refreshErr.id = 'slotRefreshErr';
+    refreshBtn.addEventListener('click', async event => {
+      event.stopPropagation();
+      if (slotRefreshUsed || refreshBtn.disabled) return;
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = '广告播放中…';
+      refreshErr.textContent = '';
+      const res = await showRewardedAd();
+      if (!res.ok) {
+        refreshErr.textContent = res.reason || '广告未完成，未刷新';
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = '📺 看广告刷新';
+        return;
+      }
+      const next = Game?.rerollChestResult?.();
+      if (!next) {
+        refreshErr.textContent = '刷新失败，请重试';
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = '📺 看广告刷新';
+        return;
+      }
+      eliteSlotResult = next;
+      slotRefreshUsed = true;
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = '已刷新 ✓';
+      playSfx('rare', 0.8);
+      startSlotSpin();
+    });
+    box.append(refreshBtn);
+    box.append(refreshErr);
     const finishBtn = button('btn primary slot-finish hidden', '收 下');
     finishBtn.addEventListener('click', event => { event.stopPropagation(); endEliteSlot(); });
     box.append(finishBtn);
@@ -7704,33 +7817,44 @@ const NightfallUI = (function () {
     playSfx('rare', 0.8);
 
     // 转轮滚动：每格 70ms 换图标，逐格减速停下（650/1250/1850ms），定格在实际奖励图标
-    const stopAt = [650, 1250, 1850];
-    const reels = [...reelsEl.children];
-    reels.forEach((reel, i) => {
-      let idx = i;
-      const timer = setInterval(() => {
-        idx = (idx + 1) % pool.length;
-        const img = reelImgs[i];
-        if (img && SPRITE_SRC[pool[idx]]) img.src = SPRITE_SRC[pool[idx]];
-      }, 70);
-      eliteSlotTimers.push(timer);
-      eliteSlotTimers.push(setTimeout(() => {
-        clearInterval(timer);
-        reel.classList.add('stop');
-        const img = reelImgs[i];
-        if (img && SPRITE_SRC[info.icon]) img.src = SPRITE_SRC[info.icon];
-        playSfx('coin', 0.5);
-        if (i === 2) {
-          playSfx('rare', 0.9);
-          nameEl.textContent = info.name || '';
-          finishBtn.classList.remove('hidden');
-          flash.classList.remove('on');
-        }
-      }, stopAt[i]));
-    });
-    // 点任意处跳过（收下按钮除外）
+    function startSlotSpin() {
+      clearSlotTimers();
+      const info = rewardInfo(eliteSlotResult);
+      const pool = slotPoolIcons(info.icon);
+      nameEl.textContent = '…';
+      finishBtn.classList.add('hidden');
+      flash.classList.add('on');
+      const reels = [...reelsEl.children];
+      reels.forEach(reel => reel.classList.remove('stop'));
+      const stopAt = [650, 1250, 1850];
+      reels.forEach((reel, i) => {
+        let idx = i;
+        const timer = setInterval(() => {
+          idx = (idx + 1) % pool.length;
+          const img = reelImgs[i];
+          if (img && SPRITE_SRC[pool[idx]]) img.src = SPRITE_SRC[pool[idx]];
+        }, 70);
+        eliteSlotTimers.push(timer);
+        eliteSlotTimers.push(setTimeout(() => {
+          clearInterval(timer);
+          reel.classList.add('stop');
+          const img = reelImgs[i];
+          if (img && SPRITE_SRC[info.icon]) img.src = SPRITE_SRC[info.icon];
+          playSfx('coin', 0.5);
+          if (i === 2) {
+            playSfx('rare', 0.9);
+            nameEl.textContent = info.name || '';
+            finishBtn.classList.remove('hidden');
+            flash.classList.remove('on');
+          }
+        }, stopAt[i]));
+      });
+    }
+    startSlotSpin();
+    // 点任意处跳过（收下按钮与刷新按钮除外）
     host.addEventListener('click', event => {
       if (event.target === finishBtn || finishBtn.contains(event.target)) return;
+      if (event.target === refreshBtn || refreshBtn.contains(event.target)) return;
       skipEliteSlot();
     });
   }
