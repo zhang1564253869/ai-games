@@ -9,3 +9,5 @@
 - 夜幕幸存者 — yemu-xingcun.html
 - 大海捞针3D — dahai-laozhen.html
 - 切断一切 — qieduan-yiqie.html
+- 像素地牢：无尽刷宝 — xiangsu-dilao.html
+- 暗黑地牢骑士 — anhei-dilao-qishi.html
