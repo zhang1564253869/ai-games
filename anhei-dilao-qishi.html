@@ -13411,7 +13411,7 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   target.injectIntoMainIIFE = injectIntoMainIIFE;
 })();
 
-/* patch-ult.js */
+/* patch-ult2.js */
 (function () {
   const ULT_DURATION = 0.45;
   const ULT_HITSTOP_MIN = 0.35;
@@ -13460,7 +13460,6 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
       timer: ULT_DURATION,
       duration: ULT_DURATION,
       flashFrames: 1,
-      title: String(p.ultName || p.specialName || p.skillName || "SPECIAL ART").toUpperCase(),
       anchorX: Number(p.x) || 0,
       anchorY: Number(p.y) || 0,
     };
@@ -13542,32 +13541,6 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
       ctx.fillStyle = "#050508";
       ctx.fillRect(0, 0, w, barH);
       ctx.fillRect(0, h - barH, w, barH);
-    }
-
-    // 大招名大字像素风居中
-    if (alpha > 0.02) {
-      const pxSize = Math.max(24, Math.round((h / REF_H) * 44));
-      const cx = Math.round(w * 0.5);
-      const cy = Math.round(h * 0.5);
-
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = `900 ${pxSize}px "Courier New", monospace`;
-
-      const step = Math.max(2, Math.round(pxSize / 12));
-      ctx.fillStyle = `rgba(0, 0, 0, ${(0.9 * alpha).toFixed(3)})`;
-      for (let ox = -step * 2; ox <= step * 2; ox += step) {
-        for (let oy = -step * 2; oy <= step * 2; oy += step) {
-          if (ox === 0 && oy === 0) continue;
-          ctx.fillText(ultFx.title, cx + ox, cy + oy);
-        }
-      }
-
-      ctx.fillStyle = `rgba(255, 224, 72, ${alpha.toFixed(3)})`;
-      ctx.fillText(ultFx.title, cx, cy);
-      ctx.restore();
     }
 
     // 闪白一帧
