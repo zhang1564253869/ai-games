@@ -13134,6 +13134,650 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   };
 })();
 
+/* patch-feel3.js */
+(function () {
+  'use strict';
+
+  if (typeof window === 'undefined') return;
+  if (window.__PATCH_FEEL_INSTALLED__) return;
+  window.__PATCH_FEEL_INSTALLED__ = true;
+
+  const CFG = {
+    squash: {
+      baseScaleX: 1.22,
+      baseScaleY: 0.92,
+      minScaleY: 0.75,
+      halfAmplitude: true,
+      areaPreserving: true,
+      uniformScale: true,
+      anchorBottomCenter: true,
+      anchorFoot: true
+    },
+    slam: {
+      alignGroundOnLand: true,
+      preventSink: true,
+      groundEps: 0
+    },
+    attack: {
+      swingSpeedMultiplier: 1.45,
+      minSwingFrames: 1,
+      maxLowFrames: 2
+    },
+    ult: {
+      blackoutDuration: 0.08,
+      hitstopDuration: 0.08,
+      flashWhite: true,
+      flashDuration: 0.09,
+      shakeIntensity: 10,
+      shakeDecay: 38,
+      burstScale: 1.35,
+      smoothZoom: true
+    },
+    skillHit: {
+      hitstopFrames: 2,
+      hitstopSecPerFrame: 1 / 60,
+      microShakeIntensity: 3.2,
+      microShakeDuration: 0.08,
+      microShakeDecay: 36,
+      freezeBothSides: true,
+      preserveInputBuffer: true
+    },
+    model39: {
+      fh: 81,
+      enabled: true
+    }
+  };
+
+  function clamp(v, min, max) {
+    return v < min ? min : v > max ? max : v;
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function computeSquash(rawSx, rawSy) {
+    let sx = typeof rawSx === 'number' && isFinite(rawSx) ? rawSx : 1;
+    let sy = typeof rawSy === 'number' && isFinite(rawSy) ? rawSy : 1;
+
+    if (CFG.squash.halfAmplitude) {
+      const dx = (sx - 1) * 0.5;
+      const dy = (sy - 1) * 0.5;
+      sx = 1 + dx;
+      sy = 1 + dy;
+    }
+
+    if (CFG.squash.uniformScale) {
+      const signX = sx < 0 ? -1 : 1;
+      const signY = sy < 0 ? -1 : 1;
+      const u = clamp(Math.min(Math.abs(sx), Math.abs(sy)), CFG.squash.minScaleY, 2.5);
+      return { sx: signX * u, sy: signY * u };
+    }
+
+    if (CFG.squash.areaPreserving) {
+      const signX = sx < 0 ? -1 : 1;
+      const signY = sy < 0 ? -1 : 1;
+      const absX = Math.max(0.25, Math.abs(sx));
+      const absY = Math.max(CFG.squash.minScaleY, Math.abs(sy));
+      const area = absX * absY;
+      const invSqrt = 1 / Math.sqrt(area);
+      sx = signX * absX * invSqrt;
+      sy = clamp(signY * absY * invSqrt, -2.5, 2.5);
+      if (Math.abs(sy) < CFG.squash.minScaleY) {
+        sy = (sy < 0 ? -1 : 1) * CFG.squash.minScaleY;
+        sx = (sx < 0 ? -1 : 1) * clamp(1 / Math.abs(sy), 0.25, 2.5);
+      }
+    } else {
+      const signY = sy < 0 ? -1 : 1;
+      if (Math.abs(sy) < CFG.squash.minScaleY) {
+        sy = signY * CFG.squash.minScaleY;
+      }
+    }
+
+    return { sx, sy };
+  }
+
+  function resolveGroundY(entity) {
+    if (!entity) return null;
+    const candidates = [
+      entity.groundY,
+      entity.floorY,
+      entity.baseY,
+      entity.landingY,
+      entity.stageGroundY,
+      entity.y0
+    ];
+    for (let i = 0; i < candidates.length; i++) {
+      const v = candidates[i];
+      if (typeof v === 'number' && isFinite(v)) return v;
+    }
+    if (typeof window !== 'undefined') {
+      const g = window.groundY ?? window.FLOOR_Y ?? window.floorY ?? window.stageGroundY;
+      if (typeof g === 'number' && isFinite(g)) return g;
+    }
+    return null;
+  }
+
+  function alignSlamToGround(entity) {
+    if (!entity || (!CFG.slam.alignGroundOnLand && !CFG.slam.preventSink)) return;
+    const state = String(entity.state || entity.action || entity.animState || '').toLowerCase();
+    const isSlam =
+      Boolean(entity.isSlamming || entity.slamming || entity.groundPound || entity.diveSlam || entity.landingSlam) ||
+      /slam|dive|pound|drop|plunge|land/.test(state);
+    const isGrounded =
+      Boolean(entity.onGround || entity.grounded || entity.isGrounded || entity.landed) ||
+      (typeof entity.vy === 'number' && entity.vy >= 0 && isSlam);
+
+    const gY = resolveGroundY(entity);
+    if (typeof gY !== 'number' || !isFinite(gY)) return;
+
+    const targetY = gY + (CFG.slam.groundEps || 0);
+
+    if (typeof entity.footY === 'number' && isFinite(entity.footY)) {
+      if (isSlam && isGrounded && CFG.slam.alignGroundOnLand) {
+        const delta = targetY - entity.footY;
+        entity.footY = targetY;
+        if (typeof entity.y === 'number' && isFinite(entity.y)) {
+          entity.y += delta;
+        }
+        if (typeof entity.vy === 'number' && entity.vy > 0) entity.vy = 0;
+      } else if (CFG.slam.preventSink && entity.footY > targetY) {
+        const delta = targetY - entity.footY;
+        entity.footY = targetY;
+        if (typeof entity.y === 'number' && isFinite(entity.y)) {
+          entity.y += delta;
+        }
+        if (typeof entity.vy === 'number' && entity.vy > 0) entity.vy = 0;
+      }
+    } else if (typeof entity.y === 'number' && isFinite(entity.y)) {
+      const h =
+        typeof entity.height === 'number' && entity.height > 0
+          ? entity.height
+          : typeof entity.h === 'number' && entity.h > 0
+          ? entity.h
+          : CFG.model39.enabled
+          ? CFG.model39.fh
+          : 0;
+      const bottomEstimate = h > 0 ? entity.y + h * 0.5 : entity.y;
+      if (isSlam && isGrounded && CFG.slam.alignGroundOnLand) {
+        entity.y = h > 0 ? targetY - h * 0.5 : targetY;
+        if (typeof entity.vy === 'number' && entity.vy > 0) entity.vy = 0;
+      } else if (CFG.slam.preventSink && bottomEstimate > targetY) {
+        entity.y = h > 0 ? targetY - h * 0.5 : targetY;
+        if (typeof entity.vy === 'number' && entity.vy > 0) entity.vy = 0;
+      }
+    }
+  }
+
+  function remapAttackFrame(player, frameIdx, totalFrames) {
+    if (!player || typeof frameIdx !== 'number' || !isFinite(frameIdx)) return frameIdx;
+    const state = String(player.state || player.action || player.animState || '').toLowerCase();
+    const isAttacking =
+      Boolean(player.isAttacking || player.attacking || player.inAttack) ||
+      /attack|atk|slash|swing|strike|combo|jab|kick|low/.test(state);
+
+    if (!isAttacking) return frameIdx;
+
+    const total = Math.max(1, totalFrames || player.totalFrames || player.frameCount || 8);
+    const progress = clamp(frameIdx / total, 0, 1);
+
+    const isLowStance =
+      Boolean(player.crouching || player.ducking || player.lowStance) ||
+      /low|crouch|duck|sweep|ground/.test(state);
+
+    if (isLowStance) {
+      const cap = Math.max(1, Math.min(CFG.attack.maxLowFrames, total));
+      return clamp(Math.floor(progress * cap), 0, cap - 1);
+    }
+
+    const acceleratedProgress = clamp(Math.pow(progress, 1 / CFG.attack.swingSpeedMultiplier), 0, 0.9999);
+    const mapped = Math.floor(acceleratedProgress * total);
+    return clamp(mapped, 0, Math.max(0, total - 1));
+  }
+
+  const feelRuntime = {
+    lastUltTriggerTime: -1,
+    shakeTime: 0,
+    shakeMag: 0,
+    flashTimer: 0,
+    flashMax: CFG.ult.flashDuration,
+    pendingFlashFrames: 0,
+    burstTimer: 0,
+    burstMax: 0.24,
+    skillHitstopTimer: 0,
+    microShakeTimer: 0,
+    microShakeMag: 0,
+    lastHitStamp: '',
+    frozenSnapshots: new WeakMap(),
+    preservedInputBuffer: null
+  };
+
+  function getV51State() {
+    if (typeof v51State !== 'undefined' && v51State) return v51State;
+    const w = window;
+    if (w.v51State) return w.v51State;
+    if (w.__v51State) return w.__v51State;
+    if (w.patchV51 && w.patchV51.state) return w.patchV51.state;
+    return null;
+  }
+
+  function captureInputBuffer(st) {
+    if (!CFG.skillHit.preserveInputBuffer) return;
+    const w = window;
+    const buf =
+      (st && Array.isArray(st.inputBuffer) && st.inputBuffer.slice()) ||
+      (st && Array.isArray(st.bufferedInputs) && st.bufferedInputs.slice()) ||
+      (Array.isArray(w.inputBuffer) && w.inputBuffer.slice()) ||
+      (Array.isArray(w.bufferedInputs) && w.bufferedInputs.slice()) ||
+      null;
+    if (buf && buf.length > 0) {
+      feelRuntime.preservedInputBuffer = { targetState: st, items: buf };
+    }
+  }
+
+  function restoreInputBuffer(st) {
+    if (!CFG.skillHit.preserveInputBuffer || !feelRuntime.preservedInputBuffer) return;
+    const rec = feelRuntime.preservedInputBuffer;
+    const w = window;
+    const target = st || rec.targetState;
+    if (target) {
+      if (Array.isArray(target.inputBuffer) && target.inputBuffer.length === 0) {
+        target.inputBuffer.push(...rec.items);
+      } else if (target.inputBuffer === undefined || target.inputBuffer === null) {
+        target.inputBuffer = rec.items.slice();
+      }
+      if (Array.isArray(target.bufferedInputs) && target.bufferedInputs.length === 0) {
+        target.bufferedInputs.push(...rec.items);
+      }
+    }
+    if (Array.isArray(w.inputBuffer) && w.inputBuffer.length === 0) {
+      w.inputBuffer.push(...rec.items);
+    }
+  }
+
+  function applyHitstopFreezeBothSides(st, player) {
+    if (!CFG.skillHit.freezeBothSides) return;
+    const active = feelRuntime.skillHitstopTimer > 0;
+    const entities = [];
+    if (player && typeof player === 'object') entities.push(player);
+    if (st) {
+      if (st.player && typeof st.player === 'object' && !entities.includes(st.player)) entities.push(st.player);
+      if (st.p1 && typeof st.p1 === 'object' && !entities.includes(st.p1)) entities.push(st.p1);
+      if (st.p2 && typeof st.p2 === 'object' && !entities.includes(st.p2)) entities.push(st.p2);
+      if (st.enemy && typeof st.enemy === 'object' && !entities.includes(st.enemy)) entities.push(st.enemy);
+      if (st.target && typeof st.target === 'object' && !entities.includes(st.target)) entities.push(st.target);
+      if (Array.isArray(st.enemies)) {
+        for (let i = 0; i < st.enemies.length; i++) {
+          const e = st.enemies[i];
+          if (e && typeof e === 'object' && !entities.includes(e)) entities.push(e);
+        }
+      }
+    }
+
+    if (active) {
+      captureInputBuffer(st);
+      for (let i = 0; i < entities.length; i++) {
+        const ent = entities[i];
+        let snap = feelRuntime.frozenSnapshots.get(ent);
+        if (!snap) {
+          snap = {
+            x: ent.x,
+            y: ent.y,
+            footY: ent.footY,
+            vx: ent.vx,
+            vy: ent.vy,
+            frame: ent.frame,
+            animFrame: ent.animFrame,
+            frameIndex: ent.frameIndex
+          };
+          feelRuntime.frozenSnapshots.set(ent, snap);
+        } else {
+          if (typeof snap.x === 'number') ent.x = snap.x;
+          if (typeof snap.y === 'number') ent.y = snap.y;
+          if (typeof snap.footY === 'number') ent.footY = snap.footY;
+          if (typeof snap.vx === 'number') ent.vx = 0;
+          if (typeof snap.vy === 'number') ent.vy = 0;
+          if (typeof snap.frame === 'number') ent.frame = snap.frame;
+          if (typeof snap.animFrame === 'number') ent.animFrame = snap.animFrame;
+          if (typeof snap.frameIndex === 'number') ent.frameIndex = snap.frameIndex;
+        }
+      }
+      restoreInputBuffer(st);
+    } else {
+      for (let i = 0; i < entities.length; i++) {
+        const ent = entities[i];
+        const snap = feelRuntime.frozenSnapshots.get(ent);
+        if (snap) {
+          if (typeof snap.vx === 'number' && ent.vx === 0) ent.vx = snap.vx;
+          if (typeof snap.vy === 'number' && ent.vy === 0) ent.vy = snap.vy;
+          feelRuntime.frozenSnapshots.delete(ent);
+        }
+      }
+      restoreInputBuffer(st);
+      feelRuntime.preservedInputBuffer = null;
+    }
+  }
+
+  function triggerSmallSkillHitFeel(stampHint) {
+    const stamp = String(stampHint || '');
+    if (stamp && feelRuntime.lastHitStamp === stamp) return;
+    if (stamp) feelRuntime.lastHitStamp = stamp;
+
+    const hitstopDur = CFG.skillHit.hitstopFrames * CFG.skillHit.hitstopSecPerFrame;
+    feelRuntime.skillHitstopTimer = Math.max(feelRuntime.skillHitstopTimer, hitstopDur);
+    feelRuntime.microShakeTimer = Math.max(feelRuntime.microShakeTimer, CFG.skillHit.microShakeDuration);
+    feelRuntime.microShakeMag = Math.max(feelRuntime.microShakeMag, CFG.skillHit.microShakeIntensity);
+
+    const st = getV51State();
+    captureInputBuffer(st);
+    if (st && typeof st.hitstop === 'number') {
+      st.hitstop = Math.max(st.hitstop, hitstopDur);
+    }
+    if (st && typeof st.hitstopTimer === 'number') {
+      st.hitstopTimer = Math.max(st.hitstopTimer, hitstopDur);
+    }
+  }
+
+  function detectSkillHitFeel(st, player) {
+    if (st) {
+      const hitCount = st.hitCount ?? st.comboHits ?? st.skillHits ?? st.lastSkillHitId ?? null;
+      const inSkill = Boolean(st.skillActive || st.inSkill || st.castingSkill || st.skillHit);
+      if (hitCount !== null && hitCount !== undefined) {
+        triggerSmallSkillHitFeel(`st_${hitCount}_${inSkill ? 1 : 0}`);
+      } else if (inSkill && st.skillHitStamp) {
+        triggerSmallSkillHitFeel(`st_${st.skillHitStamp}`);
+      }
+    }
+    if (player) {
+      const pHit = player.lastHitId ?? player.hitConfirmId ?? player.skillHitCount ?? null;
+      const pSkill = Boolean(player.skillActive || player.inSkill || player.isSkill || player.skillHit);
+      if (pHit !== null && pHit !== undefined) {
+        triggerSmallSkillHitFeel(`p_${pHit}_${pSkill ? 1 : 0}`);
+      } else if (pSkill && (player.isHit || player.hitFlash || player.damaged)) {
+        triggerSmallSkillHitFeel(`p_flash_${player.hp ?? ''}_${player.x ?? ''}`);
+      }
+    }
+  }
+
+  function updateUltFeel(dt, player) {
+    const step = clamp(typeof dt === 'number' && isFinite(dt) ? dt : 1 / 60, 0, 0.1);
+    const st = getV51State();
+    const fx = st && st.ultFx ? st.ultFx : null;
+
+    if (fx && fx.active) {
+      const stamp = `${fx.duration || ''}_${fx.weapon || ''}_${fx.slot || ''}_${fx.name || ''}`;
+      if (feelRuntime.lastUltTriggerTime !== stamp) {
+        feelRuntime.lastUltTriggerTime = stamp;
+        feelRuntime.shakeTime = CFG.ult.hitstopDuration + CFG.ult.blackoutDuration;
+        feelRuntime.shakeMag = CFG.ult.shakeIntensity;
+        feelRuntime.flashMax = CFG.ult.flashDuration;
+        feelRuntime.flashTimer = feelRuntime.flashMax;
+        feelRuntime.pendingFlashFrames = 1;
+        feelRuntime.burstMax = 0.24;
+        feelRuntime.burstTimer = feelRuntime.burstMax;
+
+        if (typeof fx.duration === 'number' && fx.duration > CFG.ult.blackoutDuration) {
+          fx.duration = CFG.ult.blackoutDuration;
+        }
+        if (typeof fx.timer === 'number' && fx.timer > CFG.ult.blackoutDuration + CFG.ult.hitstopDuration) {
+          fx.timer = CFG.ult.blackoutDuration + CFG.ult.hitstopDuration;
+        }
+        if (typeof fx.blackoutAlpha === 'number') {
+          fx.blackoutAlpha = Math.min(fx.blackoutAlpha, 0.65);
+        }
+        if (typeof fx.targetZoom === 'number' && fx.targetZoom > 1.12) {
+          fx.targetZoom = 1.12;
+        }
+      }
+
+      if (typeof fx.zoom === 'number' && typeof fx.targetZoom === 'number' && CFG.ult.smoothZoom) {
+        fx.zoom = lerp(fx.zoom, fx.targetZoom, clamp(step * 18, 0, 1));
+      }
+    } else {
+      feelRuntime.lastUltTriggerTime = -1;
+    }
+
+    detectSkillHitFeel(st, player);
+
+    if (feelRuntime.skillHitstopTimer > 0) {
+      feelRuntime.skillHitstopTimer = Math.max(0, feelRuntime.skillHitstopTimer - step);
+    }
+    applyHitstopFreezeBothSides(st, player);
+
+    if (feelRuntime.shakeTime > 0) {
+      feelRuntime.shakeTime = Math.max(0, feelRuntime.shakeTime - step);
+      feelRuntime.shakeMag = Math.max(0, feelRuntime.shakeMag - CFG.ult.shakeDecay * step);
+    } else {
+      feelRuntime.shakeMag = 0;
+    }
+
+    if (feelRuntime.microShakeTimer > 0) {
+      feelRuntime.microShakeTimer = Math.max(0, feelRuntime.microShakeTimer - step);
+      feelRuntime.microShakeMag = Math.max(0, feelRuntime.microShakeMag - CFG.skillHit.microShakeDecay * step);
+    } else {
+      feelRuntime.microShakeMag = 0;
+    }
+
+    if (feelRuntime.flashTimer > 0) {
+      feelRuntime.flashTimer = Math.max(0, feelRuntime.flashTimer - step);
+    }
+
+    if (feelRuntime.burstTimer > 0) {
+      feelRuntime.burstTimer = Math.max(0, feelRuntime.burstTimer - step);
+    }
+  }
+
+  function applyScreenShakeToCtx(ctx) {
+    const totalMag = (feelRuntime.shakeMag || 0) + (feelRuntime.microShakeMag || 0);
+    if (!ctx || totalMag <= 0.05) return false;
+    const ox = Math.round((Math.random() * 2 - 1) * totalMag);
+    const oy = Math.round((Math.random() * 2 - 1) * totalMag);
+    ctx.save();
+    ctx.translate(ox, oy);
+    return true;
+  }
+
+  function drawUltFlashOverlay(ctx, canvas) {
+    if (!ctx || !CFG.ult.flashWhite) return;
+    const shouldDraw = feelRuntime.flashTimer > 0 || feelRuntime.pendingFlashFrames > 0;
+    if (!shouldDraw) return;
+
+    const w = canvas && canvas.width ? canvas.width : ctx.canvas ? ctx.canvas.width : 0;
+    const h = canvas && canvas.height ? canvas.height : ctx.canvas ? ctx.canvas.height : 0;
+    if (!w || !h) return;
+
+    let alpha = 0.78;
+    if (feelRuntime.flashTimer > 0) {
+      const t = 1 - feelRuntime.flashTimer / Math.max(0.001, feelRuntime.flashMax);
+      alpha = clamp((1 - t) * 0.78, 0, 0.78);
+    } else if (feelRuntime.pendingFlashFrames > 0) {
+      feelRuntime.pendingFlashFrames = Math.max(0, feelRuntime.pendingFlashFrames - 1);
+      alpha = 0.72;
+    }
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+    ctx.fillRect(0, 0, Math.round(w), Math.round(h));
+    ctx.restore();
+  }
+
+  function drawUltBurstOverlay(ctx, canvas) {
+    if (!ctx || feelRuntime.burstTimer <= 0) return;
+    const w = canvas && canvas.width ? canvas.width : ctx.canvas ? ctx.canvas.width : 0;
+    const h = canvas && canvas.height ? canvas.height : ctx.canvas ? ctx.canvas.height : 0;
+    if (!w || !h) return;
+
+    const t = 1 - feelRuntime.burstTimer / Math.max(0.001, feelRuntime.burstMax);
+    const alpha = clamp((1 - t) * 0.45, 0, 0.45);
+    const radius = Math.max(w, h) * (0.12 + t * 0.45 * CFG.ult.burstScale);
+
+    ctx.save();
+    const grad = ctx.createRadialGradient(
+      Math.round(w * 0.5),
+      Math.round(h * 0.5),
+      Math.round(radius * 0.1),
+      Math.round(w * 0.5),
+      Math.round(h * 0.5),
+      Math.round(radius)
+    );
+    grad.addColorStop(0, `rgba(255, 245, 210, ${alpha})`);
+    grad.addColorStop(0.55, `rgba(255, 190, 90, ${alpha * 0.55})`);
+    grad.addColorStop(1, 'rgba(255, 140, 40, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, Math.round(w), Math.round(h));
+    ctx.restore();
+  }
+
+  function applyFootAnchorSquashTransform(ctx, anchorX, anchorY, adjX, adjY) {
+    const ax = Math.round(anchorX);
+    const ay = Math.round(anchorY);
+    const compressionDeltaY = (1 - adjY) * CFG.model39.fh;
+    const headShiftY = clamp(compressionDeltaY * 0.5, -CFG.model39.fh * 0.25, CFG.model39.fh * 0.25);
+    ctx.save();
+    ctx.translate(ax, ay - headShiftY);
+    ctx.scale(adjX, adjY);
+    ctx.translate(-ax, -(ay - headShiftY));
+  }
+
+  function normalizeModel39Metrics(entity) {
+    if (!CFG.model39.enabled || !entity) return null;
+    const tableId = entity.modelTableId || entity.tableId || entity.modelId;
+    if (tableId === 39 || entity.fh81 || entity.frameHeight === CFG.model39.fh) {
+      return { fh: CFG.model39.fh };
+    }
+    return null;
+  }
+
+  function wrapGlobalFunctions() {
+    if (typeof window.mapPlayerFrame === 'function' && !window.mapPlayerFrame.__feelWrapped) {
+      const origMap = window.mapPlayerFrame;
+      const wrappedMap = function (p, ...rest) {
+        alignSlamToGround(p);
+        const res = origMap.apply(this, [p, ...rest]);
+        if (typeof res === 'number') {
+          const total = p && (p.totalFrames || p.frameCount);
+          return remapAttackFrame(p, res, total);
+        }
+        if (res && typeof res === 'object') {
+          if (typeof res.frame === 'number') {
+            res.frame = remapAttackFrame(p, res.frame, res.totalFrames);
+          } else if (typeof res.index === 'number') {
+            res.index = remapAttackFrame(p, res.index, res.totalFrames);
+          }
+          if (CFG.model39.enabled && typeof res.fh === 'number') {
+            res.fh = CFG.model39.fh;
+          }
+        }
+        return res;
+      };
+      wrappedMap.__feelWrapped = true;
+      window.mapPlayerFrame = wrappedMap;
+    }
+
+    if (typeof window.drawSprite === 'function' && !window.drawSprite.__feelWrapped) {
+      const origSprite = window.drawSprite;
+      const wrappedSprite = function (ctx, img, sx, sy, sw, sh, dx, dy, dw, dh, ...rest) {
+        let outSx = sx;
+        let outSy = sy;
+        let outSw = sw;
+        let outSh = sh;
+        let outDx = dx;
+        let outDy = dy;
+        let outDw = dw;
+        let outDh = dh;
+
+        if (CFG.model39.enabled && typeof outSh === 'number' && outSh > 0 && Math.abs(outSh - CFG.model39.fh) <= 6) {
+          outSh = CFG.model39.fh;
+          if (typeof outDh === 'number' && outDh > 0) {
+            outDh = CFG.model39.fh;
+          }
+        }
+
+        const squashHint = rest.find(
+          (arg) => arg && typeof arg === 'object' && ('squashX' in arg || 'squashY' in arg || 'scaleX' in arg || 'scaleY' in arg)
+        );
+        if (squashHint && ctx && typeof outDx === 'number' && typeof outDy === 'number' && typeof outDw === 'number' && typeof outDh === 'number') {
+          const rawX = squashHint.squashX ?? squashHint.scaleX ?? 1;
+          const rawY = squashHint.squashY ?? squashHint.scaleY ?? 1;
+          const { sx: adjX, sy: adjY } = computeSquash(rawX, rawY);
+          const bottomCenterX = outDx + outDw * 0.5;
+          const bottomCenterY = outDy + outDh;
+          applyFootAnchorSquashTransform(ctx, bottomCenterX, bottomCenterY, adjX, adjY);
+          const r = origSprite.call(this, ctx, img, outSx, outSy, outSw, outSh, outDx, outDy, outDw, outDh, ...rest);
+          ctx.restore();
+          drawUltFlashOverlay(ctx, ctx && ctx.canvas);
+          return r;
+        }
+
+        const resSprite = origSprite.call(this, ctx, img, outSx, outSy, outSw, outSh, outDx, outDy, outDw, outDh, ...rest);
+        drawUltFlashOverlay(ctx, ctx && ctx.canvas);
+        return resSprite;
+      };
+      wrappedSprite.__feelWrapped = true;
+      window.drawSprite = wrappedSprite;
+    }
+
+    if (typeof window.drawPlayer === 'function' && !window.drawPlayer.__feelWrapped) {
+      const origPlayer = window.drawPlayer;
+      const wrappedPlayer = function (ctx, player, ...rest) {
+        alignSlamToGround(player);
+        updateUltFeel(1 / 60, player);
+        const shaken = applyScreenShakeToCtx(ctx);
+        let didSquash = false;
+
+        if (player && ctx) {
+          const rawX = typeof player.squashX === 'number' ? player.squashX : typeof player.scaleX === 'number' ? player.scaleX : 1;
+          const rawY = typeof player.squashY === 'number' ? player.squashY : typeof player.scaleY === 'number' ? player.scaleY : 1;
+          const needsAdj = Math.abs(rawX - 1) > 0.001 || Math.abs(rawY - 1) > 0.001;
+
+          if (needsAdj) {
+            const { sx: adjX, sy: adjY } = computeSquash(rawX, rawY);
+            const bottomCenterX = typeof player.x === 'number' ? player.x : 0;
+            const py = typeof player.y === 'number' ? player.y : 0;
+            const bottomCenterY = typeof player.footY === 'number' ? player.footY : py;
+            applyFootAnchorSquashTransform(ctx, bottomCenterX, bottomCenterY, adjX, adjY);
+            didSquash = true;
+          }
+        }
+
+        try {
+          return origPlayer.call(this, ctx, player, ...rest);
+        } finally {
+          if (didSquash && ctx) {
+            ctx.restore();
+          }
+          drawUltBurstOverlay(ctx, ctx && ctx.canvas);
+          if (shaken && ctx) {
+            ctx.restore();
+          }
+          drawUltFlashOverlay(ctx, ctx && ctx.canvas);
+        }
+      };
+      wrappedPlayer.__feelWrapped = true;
+      window.drawPlayer = wrappedPlayer;
+    }
+  }
+
+  wrapGlobalFunctions();
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', wrapGlobalFunctions, { once: true });
+  }
+  window.addEventListener('load', wrapGlobalFunctions, { once: true });
+
+  window.patchFeel = {
+    config: CFG,
+    computeSquash,
+    alignSlamToGround,
+    remapAttackFrame,
+    triggerSmallSkillHitFeel,
+    updateUltFeel,
+    normalizeModel39Metrics,
+    rewrap: wrapGlobalFunctions
+  };
+})();
+
 boot();
 
 })();
