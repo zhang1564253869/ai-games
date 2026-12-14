@@ -13134,12 +13134,14 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   };
 })();
 
-/* patch-feel5.js */
+/* patch-feel7.js */
 (function () {
   'use strict';
 
   if (typeof window === 'undefined') return;
-  if (window.__PATCH_FEEL4_INSTALLED__) return;
+  if (window.__PATCH_FEEL6_INSTALLED__) return;
+  window.__PATCH_FEEL6_INSTALLED__ = true;
+  window.__PATCH_FEEL5_INSTALLED__ = true;
   window.__PATCH_FEEL4_INSTALLED__ = true;
   window.__PATCH_FEEL3_INSTALLED__ = true;
   window.__PATCH_FEEL_INSTALLED__ = true;
@@ -13165,9 +13167,14 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
       groundEps: 0
     },
     attack: {
-      swingSpeedMultiplier: 1.45,
+      swingSpeedMultiplier: 1.0,
       minSwingFrames: 1,
-      maxLowFrames: 2
+      maxLowFrames: 2,
+      uprightSubset: [0, 1, 2, 3, 4],
+      windupIndices: [0, 1],
+      swingBurstIndex: 2,
+      recoveryIndices: [3, 4],
+      preserveHammerHitstop: true
     },
     ult: {
       blackoutDuration: 0.08,
@@ -13190,28 +13197,43 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     },
     weapons: {
       sword: {
-        lightHitstopFrames: 2,
-        heavyHitstopFrames: 6,
-        shakeMult: 1.0,
-        knockbackMult: 1.0,
-        pitchMult: 1.0,
-        tempoMult: 1.0
+        lightHitstopFrames: 3,
+        heavyHitstopFrames: 8,
+        lightDurationMult: 1.15,
+        heavyDurationMult: 1.15,
+        windupRatio: 0.42,
+        recoveryRatio: 0.34,
+        recoveryUncancellable: false,
+        shakeMult: 1.05,
+        knockbackMult: 1.05,
+        pitchMult: 0.98,
+        tempoMult: 1 / 1.15
       },
       hammer: {
-        lightHitstopFrames: 6,
-        heavyHitstopFrames: 12,
-        shakeMult: 1.55,
-        knockbackMult: 1.5,
-        pitchMult: 0.68,
-        tempoMult: 0.84
+        lightHitstopFrames: 8,
+        heavyHitstopFrames: 16,
+        lightDurationMult: 1.35,
+        heavyDurationMult: 1.5,
+        windupRatio: 0.55,
+        recoveryRatio: 0.45,
+        recoveryUncancellable: true,
+        shakeMult: 1.75,
+        knockbackMult: 1.65,
+        pitchMult: 0.62,
+        tempoMult: 1 / 1.35
       },
       daggers: {
         lightHitstopFrames: 1,
         heavyHitstopFrames: 3,
-        shakeMult: 0.62,
-        knockbackMult: 0.65,
+        lightDurationMult: 0.95,
+        heavyDurationMult: 0.95,
+        windupRatio: 0.28,
+        recoveryRatio: 0.24,
+        recoveryUncancellable: false,
+        shakeMult: 0.65,
+        knockbackMult: 0.68,
         pitchMult: 1.32,
-        tempoMult: 1.24
+        tempoMult: 1 / 0.95
       }
     },
     model39: {
@@ -13265,16 +13287,103 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     const base = CFG.weapons[tier] || CFG.weapons.sword;
     const heavy = isHeavyAttack(st, player);
     const frames = heavy ? base.heavyHitstopFrames : base.lightHitstopFrames;
+    const durationMult = heavy ? base.heavyDurationMult : base.lightDurationMult;
+    const windupRatio = base.windupRatio ?? 0.42;
+    const recoveryRatio = base.recoveryRatio ?? 0.34;
+    const recoveryUncancellable = Boolean(base.recoveryUncancellable);
     return {
       tier,
       isHeavy: heavy,
       hitstopFrames: frames,
       hitstopDuration: frames * CFG.skillHit.hitstopSecPerFrame,
+      durationMult,
+      windupRatio,
+      recoveryRatio,
+      recoveryUncancellable,
       shakeMult: base.shakeMult * (heavy ? 1.25 : 0.85),
       knockbackMult: base.knockbackMult * (heavy ? 1.35 : 0.85),
       pitchMult: base.pitchMult * (heavy ? 0.88 : 1.06),
-      tempoMult: base.tempoMult
+      tempoMult: 1 / Math.max(0.25, durationMult)
     };
+  }
+
+  function patchEngineWeapons() {
+    if (typeof window === 'undefined') return;
+    const engines = [window.Engine, window.engine, window.GameEngine, window.gameEngine];
+    for (let i = 0; i < engines.length; i++) {
+      const eng = engines[i];
+      if (!eng || typeof eng !== 'object' || !eng.WEAPONS || typeof eng.WEAPONS !== 'object') continue;
+      const wMap = eng.WEAPONS;
+      const keys = Object.keys(wMap);
+      for (let k = 0; k < keys.length; k++) {
+        const key = keys[k];
+        const entry = wMap[key];
+        if (!entry || typeof entry !== 'object') continue;
+        const lower = String(key).toLowerCase();
+        const tier = /hammer|maul|mace|club|锤|重锤/.test(lower)
+          ? 'hammer'
+          : /dagger|daggers|twin|knife|knives|blade|匕|双匕/.test(lower)
+          ? 'daggers'
+          : 'sword';
+        const cfgW = CFG.weapons[tier];
+
+        if (!entry.__feel6Patched) {
+          entry.__feel6Patched = true;
+          const mult = cfgW.lightDurationMult;
+          const heavyMult = cfgW.heavyDurationMult;
+          const numericFields = [
+            'attackDuration',
+            'duration',
+            'totalTime',
+            'swingDuration',
+            'comboDuration',
+            'windupTime',
+            'startupTime',
+            'anticipationTime',
+            'activeTime',
+            'swingTime',
+            'recoveryTime',
+            'endLag',
+            'cooldown'
+          ];
+          for (let f = 0; f < numericFields.length; f++) {
+            const prop = numericFields[f];
+            if (typeof entry[prop] === 'number' && isFinite(entry[prop]) && entry[prop] > 0) {
+              if (/windup|startup|anticipation/.test(prop) && tier === 'hammer') {
+                entry[prop] = entry[prop] * heavyMult * (cfgW.windupRatio / 0.42);
+              } else if (/recovery|endlag/.test(prop) && tier === 'hammer') {
+                entry[prop] = entry[prop] * heavyMult * (cfgW.recoveryRatio / 0.34);
+              } else {
+                entry[prop] = entry[prop] * mult;
+              }
+            }
+          }
+          if (typeof entry.heavyDuration === 'number' && isFinite(entry.heavyDuration) && entry.heavyDuration > 0) {
+            entry.heavyDuration = entry.heavyDuration * heavyMult;
+          }
+          if (typeof entry.lightDuration === 'number' && isFinite(entry.lightDuration) && entry.lightDuration > 0) {
+            entry.lightDuration = entry.lightDuration * mult;
+          }
+          if (typeof entry.windupRatio === 'number' || tier === 'hammer') {
+            entry.windupRatio = cfgW.windupRatio;
+          }
+          if (typeof entry.recoveryRatio === 'number' || tier === 'hammer') {
+            entry.recoveryRatio = cfgW.recoveryRatio;
+          }
+          if (cfgW.recoveryUncancellable) {
+            entry.uncancellableRecovery = true;
+            entry.canCancelRecovery = false;
+            entry.cancelableRecovery = false;
+          }
+          if (typeof entry.lightHitstopFrames === 'number' || tier === 'hammer' || tier === 'sword') {
+            entry.lightHitstopFrames = cfgW.lightHitstopFrames;
+          }
+          if (typeof entry.heavyHitstopFrames === 'number' || tier === 'hammer' || tier === 'sword') {
+            entry.heavyHitstopFrames = cfgW.heavyHitstopFrames;
+          }
+        }
+      }
+    }
   }
 
   function modulateHitAudioPitch(pitchMult) {
@@ -13419,34 +13528,254 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     }
   }
 
-  function remapAttackFrame(player, frameIdx, totalFrames) {
-    if (!player || typeof frameIdx !== 'number' || !isFinite(frameIdx)) return frameIdx;
-    const state = String(player.state || player.action || player.animState || '').toLowerCase();
-    const isAttacking =
-      Boolean(player.isAttacking || player.attacking || player.inAttack) ||
-      /attack|atk|slash|swing|strike|combo|jab|kick|low/.test(state);
+  function extractAttackTableContext(player, st, restArgs) {
+    const tableCandidates = [];
+    if (player && typeof player === 'object') {
+      tableCandidates.push(
+        player.attackTable,
+        player.animTable,
+        player.frameTable,
+        player.attackKey,
+        player.tableKey,
+        player.attackName,
+        player.animKey,
+        player.state,
+        player.action,
+        player.animState,
+        player.attackType
+      );
+    }
+    if (st && typeof st === 'object') {
+      tableCandidates.push(
+        st.attackTable,
+        st.animTable,
+        st.attackKey,
+        st.tableKey,
+        st.attackType,
+        st.lastAttackType,
+        st.skillType
+      );
+    }
+    if (Array.isArray(restArgs)) {
+      for (let i = 0; i < restArgs.length; i++) {
+        const arg = restArgs[i];
+        if (typeof arg === 'string') {
+          tableCandidates.push(arg);
+        } else if (arg && typeof arg === 'object') {
+          tableCandidates.push(
+            arg.table,
+            arg.attackTable,
+            arg.key,
+            arg.name,
+            arg.state,
+            arg.action,
+            arg.animState,
+            arg.attackType
+          );
+        }
+      }
+    }
+    return tableCandidates
+      .filter((v) => v !== undefined && v !== null && typeof v !== 'boolean')
+      .map((v) => String(v).toLowerCase())
+      .join(' | ');
+  }
 
-    if (!isAttacking) return frameIdx;
+  function isTargetAttackTable(ctxText, player, st) {
+    const tablePattern =
+      /\b(light|heavy|fin|finisher|jump_light|jump_heavy|dodge_light|dodge_heavy|hammer|dagger|daggers)\b|攻击|重击|突进|挥击|锤|匕|双匕/;
+    if (tablePattern.test(ctxText)) return true;
 
-    const st = getV51State();
-    const profile = getWeaponProfile(st, player);
-    const effectiveTempoMult = CFG.attack.swingSpeedMultiplier * profile.tempoMult;
+    const state = String(
+      (player && (player.state || player.action || player.animState || player.attackType)) ||
+        (st && (st.attackType || st.skillType || st.lastAttackType)) ||
+        ''
+    ).toLowerCase();
 
-    const total = Math.max(1, totalFrames || player.totalFrames || player.frameCount || 8);
-    const progress = clamp(frameIdx / total, 0, 1);
+    return (
+      Boolean(player && (player.isAttacking || player.attacking || player.inAttack)) ||
+      /attack|atk|slash|swing|strike|combo|jab|kick|low|lunge|dash_atk|rush/.test(state)
+    );
+  }
 
-    const isLowStance =
-      Boolean(player.crouching || player.ducking || player.lowStance) ||
-      /low|crouch|duck|sweep|ground/.test(state);
+  function getUprightSubset(player, totalFrames) {
+    const maxIdx = Math.max(0, totalFrames - 1);
+    let rawSubset = null;
 
-    if (isLowStance) {
-      const cap = Math.max(1, Math.min(CFG.attack.maxLowFrames, total));
-      return clamp(Math.floor(progress * cap), 0, cap - 1);
+    if (player && Array.isArray(player.uprightFrames) && player.uprightFrames.length > 0) {
+      rawSubset = player.uprightFrames;
+    } else if (player && Array.isArray(player.standFrames) && player.standFrames.length > 0) {
+      rawSubset = player.standFrames;
+    } else if (Array.isArray(CFG.attack.uprightSubset) && CFG.attack.uprightSubset.length > 0) {
+      rawSubset = CFG.attack.uprightSubset;
     }
 
-    const acceleratedProgress = clamp(Math.pow(progress, 1 / Math.max(0.25, effectiveTempoMult)), 0, 0.9999);
-    const mapped = Math.floor(acceleratedProgress * total);
-    return clamp(mapped, 0, Math.max(0, total - 1));
+    const filtered = rawSubset
+      ? rawSubset
+          .map((n) => Math.floor(Number(n)))
+          .filter((n) => Number.isFinite(n) && n >= 0 && n <= maxIdx)
+      : [];
+
+    if (filtered.length > 0) {
+      return Array.from(new Set(filtered));
+    }
+
+    const fallbackCount = Math.min(totalFrames, Math.max(1, Math.min(5, totalFrames)));
+    const arr = [];
+    for (let i = 0; i < fallbackCount; i++) {
+      arr.push(i);
+    }
+    return arr;
+  }
+
+  function remapAttackFrame(player, frameIdx, totalFrames, restArgs) {
+    if (!player || typeof frameIdx !== 'number' || !isFinite(frameIdx)) return frameIdx;
+
+    const st = getV51State();
+    const ctxText = extractAttackTableContext(player, st, restArgs);
+    if (!isTargetAttackTable(ctxText, player, st)) return frameIdx;
+
+    const profile = getWeaponProfile(st, player);
+    const total = Math.max(1, Math.floor(totalFrames || player.totalFrames || player.frameCount || 8));
+    const subset = getUprightSubset(player, total);
+
+    const isLowLungeOrProne =
+      Boolean(player.crouching || player.ducking || player.lowStance || player.prone || player.fallingForward) ||
+      /low|crouch|duck|sweep|lunge|rush|prone|fall|倒伏|低身/.test(ctxText) ||
+      (frameIdx >= 5 && frameIdx <= 9);
+
+    if (isLowLungeOrProne) {
+      const cap = Math.max(1, Math.min(CFG.attack.maxLowFrames, subset.length));
+      const lowPhaseIdx = clamp(Math.floor((clamp(frameIdx - 5, 0, 4) / 5) * cap), 0, cap - 1);
+      return subset[lowPhaseIdx];
+    }
+
+    const normalizedFrame = Math.max(0, frameIdx);
+    const rawProgress = total > 1 ? clamp(normalizedFrame / Math.max(1, total - 1), 0, 1) : 0;
+    const effectiveTempoMult = CFG.attack.swingSpeedMultiplier * profile.tempoMult;
+    const progress = clamp(Math.pow(rawProgress, 1 / Math.max(0.25, effectiveTempoMult)), 0, 1);
+
+    const n = subset.length;
+    if (n === 1) return subset[0];
+
+    const windupEndRatio = clamp(profile.windupRatio, 0.15, 0.72);
+    const recStartRatio = clamp(1 - profile.recoveryRatio, windupEndRatio + 0.08, 0.94);
+
+    if (progress < windupEndRatio) {
+      const windupCount = Math.max(1, Math.floor((n - 1) * 0.5));
+      const t = progress / Math.max(0.01, windupEndRatio);
+      const idx = clamp(Math.floor(t * windupCount), 0, windupCount - 1);
+      return subset[idx];
+    }
+
+    if (progress < recStartRatio) {
+      const burstIdx = clamp(Math.floor((n - 1) * 0.5), 0, n - 1);
+      return subset[burstIdx];
+    }
+
+    const recStart = clamp(Math.floor((n - 1) * 0.5) + 1, 0, n - 1);
+    const recSpan = Math.max(1, n - recStart);
+    const recT = clamp((progress - recStartRatio) / Math.max(0.01, 1 - recStartRatio), 0, 0.9999);
+    const recIdx = clamp(recStart + Math.floor(recT * recSpan), recStart, n - 1);
+    return subset[recIdx];
+  }
+
+  function applyWeaponAttackPacingToPlayer(player, dt) {
+    if (!player || typeof player !== 'object') return;
+    const st = getV51State();
+    const ctxText = extractAttackTableContext(player, st, null);
+    const inAttack = isTargetAttackTable(ctxText, player, st);
+    const profile = getWeaponProfile(st, player);
+
+    if (!inAttack) {
+      player.__feel6InAttack = false;
+      player.__feel6AttackPhase = null;
+      player.__feel6RecoveryLocked = false;
+      return;
+    }
+
+    if (!player.__feel6InAttack) {
+      player.__feel6InAttack = true;
+      player.__feel6AttackPhase = 'windup';
+      player.__feel6RecoveryLocked = false;
+    }
+
+    const step = clamp(typeof dt === 'number' && isFinite(dt) ? dt : 1 / 60, 0, 0.1);
+    const totalDur =
+      typeof player.attackDuration === 'number' && player.attackDuration > 0
+        ? player.attackDuration
+        : typeof player.actionDuration === 'number' && player.actionDuration > 0
+        ? player.actionDuration
+        : 0.45 * profile.durationMult;
+
+    const prog =
+      typeof player.attackProgress === 'number' && isFinite(player.attackProgress)
+        ? clamp(player.attackProgress, 0, 1)
+        : typeof player.attackTimer === 'number' && isFinite(player.attackTimer) && totalDur > 0
+        ? clamp(player.attackTimer / totalDur, 0, 1)
+        : null;
+
+    const windupEnd = clamp(profile.windupRatio, 0.15, 0.72);
+    const recStart = clamp(1 - profile.recoveryRatio, windupEnd + 0.08, 0.94);
+
+    if (prog !== null) {
+      if (prog < windupEnd) {
+        player.__feel6AttackPhase = 'windup';
+      } else if (prog < recStart) {
+        player.__feel6AttackPhase = 'active';
+      } else {
+        player.__feel6AttackPhase = 'recovery';
+      }
+    } else {
+      const frameHint =
+        typeof player.frame === 'number'
+          ? player.frame
+          : typeof player.animFrame === 'number'
+          ? player.animFrame
+          : null;
+      const maxHint =
+        typeof player.totalFrames === 'number' && player.totalFrames > 1
+          ? player.totalFrames - 1
+          : typeof player.frameCount === 'number' && player.frameCount > 1
+          ? player.frameCount - 1
+          : 5;
+      if (frameHint !== null) {
+        const fProg = clamp(frameHint / maxHint, 0, 1);
+        player.__feel6AttackPhase =
+          fProg < windupEnd ? 'windup' : fProg < recStart ? 'active' : 'recovery';
+      }
+    }
+
+    // 重锤前摇占比提高到55%，后摇拉长不可取消
+    if (profile.tier === 'hammer') {
+      if (player.__feel6AttackPhase === 'windup') {
+        if (typeof player.attackSpeed === 'number') {
+          player.attackSpeed = clamp(player.attackSpeed * (0.42 / Math.max(0.25, profile.windupRatio)), 0.25, 2.0);
+        }
+        if (typeof player.vx === 'number' && Math.abs(player.vx) > 0.2) {
+          player.vx *= 0.65;
+        }
+      } else if (player.__feel6AttackPhase === 'recovery') {
+        player.__feel6RecoveryLocked = true;
+        if (profile.recoveryUncancellable) {
+          player.canCancel = false;
+          player.cancellable = false;
+          player.canCancelAttack = false;
+          player.cancelWindow = false;
+          player.recoveryLock = true;
+          if (typeof player.cancelTimer === 'number') player.cancelTimer = 0;
+          if (typeof player.attackTimer === 'number' && typeof player.attackDuration === 'number') {
+            // 适度延长后摇时间，增强沉重感
+            player.attackDuration = Math.max(player.attackDuration, totalDur);
+          }
+          if (typeof player.vx === 'number') {
+            player.vx *= Math.pow(0.75, step * 60);
+          }
+        }
+      }
+    } else if (player.__feel6RecoveryLocked && !profile.recoveryUncancellable) {
+      player.__feel6RecoveryLocked = false;
+    }
   }
 
   const feelRuntime = {
@@ -13581,7 +13910,16 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     const activePlayer = playerOverride || (st && (st.player || st.p1)) || null;
     const profile = getWeaponProfile(st, activePlayer);
 
-    const hitstopDur = profile.hitstopDuration;
+    const rawDur = profile.hitstopDuration;
+    const weaponMinFrames = profile.isHeavy
+      ? CFG.weapons[profile.tier].heavyHitstopFrames
+      : CFG.weapons[profile.tier].lightHitstopFrames;
+    const minWeaponDur = weaponMinFrames * CFG.skillHit.hitstopSecPerFrame;
+    const hitstopDur =
+      CFG.attack.preserveHammerHitstop && profile.tier === 'hammer'
+        ? Math.max(rawDur, minWeaponDur)
+        : Math.max(rawDur, minWeaponDur);
+
     feelRuntime.skillHitstopTimer = Math.max(feelRuntime.skillHitstopTimer, hitstopDur);
     feelRuntime.microShakeTimer = Math.max(feelRuntime.microShakeTimer, CFG.skillHit.microShakeDuration);
     feelRuntime.microShakeMag = Math.max(
@@ -13598,6 +13936,9 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     }
     if (st && typeof st.hitstopTimer === 'number') {
       st.hitstopTimer = Math.max(st.hitstopTimer, hitstopDur);
+    }
+    if (st && typeof st.hitstopFrames === 'number') {
+      st.hitstopFrames = Math.max(st.hitstopFrames, profile.hitstopFrames);
     }
   }
 
@@ -13623,16 +13964,21 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   }
 
   function updateUltFeel(dt, player) {
+    patchEngineWeapons();
     const step = clamp(typeof dt === 'number' && isFinite(dt) ? dt : 1 / 60, 0, 0.1);
     const st = getV51State();
     const fx = st && st.ultFx ? st.ultFx : null;
     const profile = getWeaponProfile(st, player);
 
+    applyWeaponAttackPacingToPlayer(player, step);
+
     if (fx && fx.active) {
       const stamp = `${fx.duration || ''}_${fx.weapon || ''}_${fx.slot || ''}_${fx.name || ''}`;
       if (feelRuntime.lastUltTriggerTime !== stamp) {
         feelRuntime.lastUltTriggerTime = stamp;
-        feelRuntime.shakeTime = CFG.ult.hitstopDuration + CFG.ult.blackoutDuration;
+        const hammerBonusDur =
+          CFG.attack.preserveHammerHitstop && profile.tier === 'hammer' ? 0.04 : 0;
+        feelRuntime.shakeTime = CFG.ult.hitstopDuration + CFG.ult.blackoutDuration + hammerBonusDur;
         feelRuntime.shakeMag = CFG.ult.shakeIntensity * profile.shakeMult;
         feelRuntime.flashMax = CFG.ult.flashDuration;
         feelRuntime.flashTimer = feelRuntime.flashMax;
@@ -13641,11 +13987,13 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
         feelRuntime.burstTimer = feelRuntime.burstMax;
         modulateHitAudioPitch(profile.pitchMult);
 
-        if (typeof fx.duration === 'number' && fx.duration > CFG.ult.blackoutDuration) {
-          fx.duration = CFG.ult.blackoutDuration;
+        const targetDur = CFG.ult.blackoutDuration + hammerBonusDur;
+        if (typeof fx.duration === 'number' && fx.duration > targetDur) {
+          fx.duration = targetDur;
         }
-        if (typeof fx.timer === 'number' && fx.timer > CFG.ult.blackoutDuration + CFG.ult.hitstopDuration) {
-          fx.timer = CFG.ult.blackoutDuration + CFG.ult.hitstopDuration;
+        const targetTimer = CFG.ult.blackoutDuration + CFG.ult.hitstopDuration + hammerBonusDur;
+        if (typeof fx.timer === 'number' && fx.timer > targetTimer) {
+          fx.timer = targetTimer;
         }
         if (typeof fx.blackoutAlpha === 'number') {
           fx.blackoutAlpha = Math.min(fx.blackoutAlpha, 0.65);
@@ -13779,20 +14127,44 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   }
 
   function wrapGlobalFunctions() {
-    if (typeof window.mapPlayerFrame === 'function' && !window.mapPlayerFrame.__feel4Wrapped) {
+    patchEngineWeapons();
+
+    if (typeof window.updatePlayer === 'function' && !window.updatePlayer.__feel6Wrapped) {
+      const origUpdatePlayer = window.updatePlayer;
+      const wrappedUpdatePlayer = function (player, dt, ...rest) {
+        patchEngineWeapons();
+        const step = typeof dt === 'number' && isFinite(dt) ? dt : 1 / 60;
+        if (player && typeof player === 'object') {
+          alignSlamToGround(player);
+          applyWeaponAttackPacingToPlayer(player, step);
+        }
+        const res = origUpdatePlayer.apply(this, [player, dt, ...rest]);
+        if (player && typeof player === 'object') {
+          alignSlamToGround(player);
+          applyWeaponAttackPacingToPlayer(player, step);
+          updateUltFeel(step, player);
+        }
+        return res;
+      };
+      wrappedUpdatePlayer.__feel6Wrapped = true;
+      window.updatePlayer = wrappedUpdatePlayer;
+    }
+
+    if (typeof window.mapPlayerFrame === 'function' && !window.mapPlayerFrame.__feel6Wrapped) {
       const origMap = window.mapPlayerFrame;
       const wrappedMap = function (p, ...rest) {
         alignSlamToGround(p);
         const res = origMap.apply(this, [p, ...rest]);
         if (typeof res === 'number') {
           const total = p && (p.totalFrames || p.frameCount);
-          return remapAttackFrame(p, res, total);
+          return remapAttackFrame(p, res, total, rest);
         }
         if (res && typeof res === 'object') {
+          const total = res.totalFrames || res.frameCount || (p && (p.totalFrames || p.frameCount));
           if (typeof res.frame === 'number') {
-            res.frame = remapAttackFrame(p, res.frame, res.totalFrames);
+            res.frame = remapAttackFrame(p, res.frame, total, rest);
           } else if (typeof res.index === 'number') {
-            res.index = remapAttackFrame(p, res.index, res.totalFrames);
+            res.index = remapAttackFrame(p, res.index, total, rest);
           }
           if (CFG.model39.enabled && typeof res.fh === 'number') {
             res.fh = CFG.model39.fh;
@@ -13800,13 +14172,15 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
         }
         return res;
       };
+      wrappedMap.__feel6Wrapped = true;
+      wrappedMap.__feel5Wrapped = true;
       wrappedMap.__feel4Wrapped = true;
       wrappedMap.__feel3Wrapped = true;
       wrappedMap.__feelWrapped = true;
       window.mapPlayerFrame = wrappedMap;
     }
 
-    if (typeof window.drawSprite === 'function' && !window.drawSprite.__feel4Wrapped) {
+    if (typeof window.drawSprite === 'function' && !window.drawSprite.__feel6Wrapped) {
       const origSprite = window.drawSprite;
       const wrappedSprite = function (ctx, img, sx, sy, sw, sh, dx, dy, dw, dh, ...rest) {
         let outSx = sx;
@@ -13845,13 +14219,15 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
         drawUltFlashOverlay(ctx, ctx && ctx.canvas);
         return resSprite;
       };
+      wrappedSprite.__feel6Wrapped = true;
+      wrappedSprite.__feel5Wrapped = true;
       wrappedSprite.__feel4Wrapped = true;
       wrappedSprite.__feel3Wrapped = true;
       wrappedSprite.__feelWrapped = true;
       window.drawSprite = wrappedSprite;
     }
 
-    if (typeof window.drawPlayer === 'function' && !window.drawPlayer.__feel4Wrapped) {
+    if (typeof window.drawPlayer === 'function' && !window.drawPlayer.__feel6Wrapped) {
       const origPlayer = window.drawPlayer;
       const wrappedPlayer = function (ctx, player, ...rest) {
         alignSlamToGround(player);
@@ -13892,6 +14268,8 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
           drawUltFlashOverlay(ctx, ctx && ctx.canvas);
         }
       };
+      wrappedPlayer.__feel6Wrapped = true;
+      wrappedPlayer.__feel5Wrapped = true;
       wrappedPlayer.__feel4Wrapped = true;
       wrappedPlayer.__feel3Wrapped = true;
       wrappedPlayer.__feelWrapped = true;
@@ -13906,10 +14284,12 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   }
   window.addEventListener('load', wrapGlobalFunctions, { once: true });
 
-  window.patchFeel4 = {
-    version: 'patch-feel4',
+  window.patchFeel6 = {
+    version: 'patch-feel6',
     config: CFG,
     getWeaponProfile,
+    patchEngineWeapons,
+    applyWeaponAttackPacingToPlayer,
     computeSquash,
     alignSlamToGround,
     remapAttackFrame,
@@ -13918,8 +14298,10 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     normalizeModel39Metrics,
     rewrap: wrapGlobalFunctions
   };
-  window.patchFeel3 = window.patchFeel4;
-  window.patchFeel = window.patchFeel4;
+  window.patchFeel5 = window.patchFeel6;
+  window.patchFeel4 = window.patchFeel6;
+  window.patchFeel3 = window.patchFeel6;
+  window.patchFeel = window.patchFeel6;
 })();
 
 boot();
