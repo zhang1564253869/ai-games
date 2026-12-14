@@ -13134,12 +13134,13 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   };
 })();
 
-/* patch-feel3.js */
+/* patch-feel4.js */
 (function () {
   'use strict';
 
   if (typeof window === 'undefined') return;
-  if (window.__PATCH_FEEL_INSTALLED__) return;
+  if (window.__PATCH_FEEL3_INSTALLED__) return;
+  window.__PATCH_FEEL3_INSTALLED__ = true;
   window.__PATCH_FEEL_INSTALLED__ = true;
 
   const CFG = {
@@ -13182,6 +13183,32 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
       freezeBothSides: true,
       preserveInputBuffer: true
     },
+    weapons: {
+      sword: {
+        lightHitstopFrames: 2,
+        heavyHitstopFrames: 6,
+        shakeMult: 1.0,
+        knockbackMult: 1.0,
+        pitchMult: 1.0,
+        tempoMult: 1.0
+      },
+      hammer: {
+        lightHitstopFrames: 4,
+        heavyHitstopFrames: 9,
+        shakeMult: 1.55,
+        knockbackMult: 1.5,
+        pitchMult: 0.68,
+        tempoMult: 0.84
+      },
+      daggers: {
+        lightHitstopFrames: 1,
+        heavyHitstopFrames: 3,
+        shakeMult: 0.62,
+        knockbackMult: 0.65,
+        pitchMult: 1.32,
+        tempoMult: 1.24
+      }
+    },
     model39: {
       fh: 81,
       enabled: true
@@ -13194,6 +13221,104 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
 
   function lerp(a, b, t) {
     return a + (b - a) * t;
+  }
+
+  function resolveWeaponTier(st, player) {
+    const raw =
+      (player && (player.weapon || player.weaponType || player.weaponId || player.equipWeapon || player.currentWeapon)) ||
+      (st && (st.weapon || st.weaponType || st.weaponId || (st.ultFx && st.ultFx.weapon))) ||
+      'sword';
+    const s = String(raw).toLowerCase();
+    if (/hammer|maul|mace|club|锤|重锤/.test(s) || raw === 2 || raw === 'hammer') {
+      return 'hammer';
+    }
+    if (/dagger|daggers|twin|knife|knives|blade|匕|双匕/.test(s) || raw === 3 || raw === 'daggers') {
+      return 'daggers';
+    }
+    return 'sword';
+  }
+
+  function isHeavyAttack(st, player) {
+    const state = String(
+      (player && (player.state || player.action || player.animState || player.attackType)) ||
+        (st && (st.attackType || st.skillType || st.lastAttackType)) ||
+        ''
+    ).toLowerCase();
+    if (
+      Boolean(
+        (player && (player.isHeavy || player.heavyAttack || player.chargeAttack || player.charged)) ||
+          (st && (st.isHeavy || st.heavyAttack || st.skillActive || st.inSkill || st.castingSkill))
+      )
+    ) {
+      return true;
+    }
+    return /heavy|charge|charged|smash|slam|skill|ult|finisher|重击|蓄力|大招/.test(state);
+  }
+
+  function getWeaponProfile(st, player) {
+    const tier = resolveWeaponTier(st, player);
+    const base = CFG.weapons[tier] || CFG.weapons.sword;
+    const heavy = isHeavyAttack(st, player);
+    const frames = heavy ? base.heavyHitstopFrames : base.lightHitstopFrames;
+    return {
+      tier,
+      isHeavy: heavy,
+      hitstopFrames: frames,
+      hitstopDuration: frames * CFG.skillHit.hitstopSecPerFrame,
+      shakeMult: base.shakeMult * (heavy ? 1.25 : 0.85),
+      knockbackMult: base.knockbackMult * (heavy ? 1.35 : 0.85),
+      pitchMult: base.pitchMult * (heavy ? 0.88 : 1.06),
+      tempoMult: base.tempoMult
+    };
+  }
+
+  function modulateHitAudioPitch(pitchMult) {
+    if (typeof window === 'undefined') return;
+    const w = window;
+    const targets = [w.sound, w.audio, w.sfx, w.AudioEngine, w.soundManager];
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      if (!t || typeof t !== 'object') continue;
+      if (typeof t.hitPitchScale === 'number') {
+        t.hitPitchScale = clamp(pitchMult, 0.45, 2.0);
+      }
+      if (typeof t.pitchScale === 'number') {
+        t.pitchScale = clamp(pitchMult, 0.45, 2.0);
+      }
+      if (typeof t.playbackRate === 'number') {
+        t.playbackRate = clamp(pitchMult, 0.45, 2.0);
+      }
+    }
+  }
+
+  function applyKnockbackScale(st, player, knockbackMult) {
+    const entities = [];
+    if (st) {
+      if (st.enemy && typeof st.enemy === 'object') entities.push(st.enemy);
+      if (st.target && typeof st.target === 'object' && !entities.includes(st.target)) entities.push(st.target);
+      if (st.p2 && typeof st.p2 === 'object' && st.p2 !== player && !entities.includes(st.p2)) entities.push(st.p2);
+      if (Array.isArray(st.enemies)) {
+        for (let i = 0; i < st.enemies.length; i++) {
+          const e = st.enemies[i];
+          if (e && typeof e === 'object' && e !== player && !entities.includes(e)) entities.push(e);
+        }
+      }
+    }
+    for (let i = 0; i < entities.length; i++) {
+      const ent = entities[i];
+      if (typeof ent.vx === 'number' && isFinite(ent.vx) && Math.abs(ent.vx) > 0.01) {
+        if (!ent.__kbScaledStamp || ent.__kbScaledStamp !== feelRuntime.lastHitStamp) {
+          ent.vx *= knockbackMult;
+          ent.__kbScaledStamp = feelRuntime.lastHitStamp;
+        }
+      }
+      if (typeof ent.knockbackVx === 'number' && isFinite(ent.knockbackVx)) {
+        if (!ent.__kbVxScaledStamp || ent.__kbVxScaledStamp !== feelRuntime.lastHitStamp) {
+          ent.knockbackVx *= knockbackMult;
+          ent.__kbVxScaledStamp = feelRuntime.lastHitStamp;
+        }
+      }
+    }
   }
 
   function computeSquash(rawSx, rawSy) {
@@ -13318,6 +13443,10 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
 
     if (!isAttacking) return frameIdx;
 
+    const st = getV51State();
+    const profile = getWeaponProfile(st, player);
+    const effectiveTempoMult = CFG.attack.swingSpeedMultiplier * profile.tempoMult;
+
     const total = Math.max(1, totalFrames || player.totalFrames || player.frameCount || 8);
     const progress = clamp(frameIdx / total, 0, 1);
 
@@ -13330,7 +13459,7 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
       return clamp(Math.floor(progress * cap), 0, cap - 1);
     }
 
-    const acceleratedProgress = clamp(Math.pow(progress, 1 / CFG.attack.swingSpeedMultiplier), 0, 0.9999);
+    const acceleratedProgress = clamp(Math.pow(progress, 1 / Math.max(0.25, effectiveTempoMult)), 0, 0.9999);
     const mapped = Math.floor(acceleratedProgress * total);
     return clamp(mapped, 0, Math.max(0, total - 1));
   }
@@ -13458,17 +13587,26 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     }
   }
 
-  function triggerSmallSkillHitFeel(stampHint) {
+  function triggerSmallSkillHitFeel(stampHint, playerOverride) {
     const stamp = String(stampHint || '');
     if (stamp && feelRuntime.lastHitStamp === stamp) return;
     if (stamp) feelRuntime.lastHitStamp = stamp;
 
-    const hitstopDur = CFG.skillHit.hitstopFrames * CFG.skillHit.hitstopSecPerFrame;
+    const st = getV51State();
+    const activePlayer = playerOverride || (st && (st.player || st.p1)) || null;
+    const profile = getWeaponProfile(st, activePlayer);
+
+    const hitstopDur = profile.hitstopDuration;
     feelRuntime.skillHitstopTimer = Math.max(feelRuntime.skillHitstopTimer, hitstopDur);
     feelRuntime.microShakeTimer = Math.max(feelRuntime.microShakeTimer, CFG.skillHit.microShakeDuration);
-    feelRuntime.microShakeMag = Math.max(feelRuntime.microShakeMag, CFG.skillHit.microShakeIntensity);
+    feelRuntime.microShakeMag = Math.max(
+      feelRuntime.microShakeMag,
+      CFG.skillHit.microShakeIntensity * profile.shakeMult
+    );
 
-    const st = getV51State();
+    modulateHitAudioPitch(profile.pitchMult);
+    applyKnockbackScale(st, activePlayer, profile.knockbackMult);
+
     captureInputBuffer(st);
     if (st && typeof st.hitstop === 'number') {
       st.hitstop = Math.max(st.hitstop, hitstopDur);
@@ -13483,18 +13621,18 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
       const hitCount = st.hitCount ?? st.comboHits ?? st.skillHits ?? st.lastSkillHitId ?? null;
       const inSkill = Boolean(st.skillActive || st.inSkill || st.castingSkill || st.skillHit);
       if (hitCount !== null && hitCount !== undefined) {
-        triggerSmallSkillHitFeel(`st_${hitCount}_${inSkill ? 1 : 0}`);
+        triggerSmallSkillHitFeel(`st_${hitCount}_${inSkill ? 1 : 0}`, player);
       } else if (inSkill && st.skillHitStamp) {
-        triggerSmallSkillHitFeel(`st_${st.skillHitStamp}`);
+        triggerSmallSkillHitFeel(`st_${st.skillHitStamp}`, player);
       }
     }
     if (player) {
       const pHit = player.lastHitId ?? player.hitConfirmId ?? player.skillHitCount ?? null;
       const pSkill = Boolean(player.skillActive || player.inSkill || player.isSkill || player.skillHit);
       if (pHit !== null && pHit !== undefined) {
-        triggerSmallSkillHitFeel(`p_${pHit}_${pSkill ? 1 : 0}`);
-      } else if (pSkill && (player.isHit || player.hitFlash || player.damaged)) {
-        triggerSmallSkillHitFeel(`p_flash_${player.hp ?? ''}_${player.x ?? ''}`);
+        triggerSmallSkillHitFeel(`p_${pHit}_${pSkill ? 1 : 0}`, player);
+      } else if (player.isHit || player.hitFlash || player.damaged) {
+        triggerSmallSkillHitFeel(`p_flash_${player.hp ?? ''}_${player.x ?? ''}_${pSkill ? 1 : 0}`, player);
       }
     }
   }
@@ -13503,18 +13641,20 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     const step = clamp(typeof dt === 'number' && isFinite(dt) ? dt : 1 / 60, 0, 0.1);
     const st = getV51State();
     const fx = st && st.ultFx ? st.ultFx : null;
+    const profile = getWeaponProfile(st, player);
 
     if (fx && fx.active) {
       const stamp = `${fx.duration || ''}_${fx.weapon || ''}_${fx.slot || ''}_${fx.name || ''}`;
       if (feelRuntime.lastUltTriggerTime !== stamp) {
         feelRuntime.lastUltTriggerTime = stamp;
         feelRuntime.shakeTime = CFG.ult.hitstopDuration + CFG.ult.blackoutDuration;
-        feelRuntime.shakeMag = CFG.ult.shakeIntensity;
+        feelRuntime.shakeMag = CFG.ult.shakeIntensity * profile.shakeMult;
         feelRuntime.flashMax = CFG.ult.flashDuration;
         feelRuntime.flashTimer = feelRuntime.flashMax;
         feelRuntime.pendingFlashFrames = 1;
         feelRuntime.burstMax = 0.24;
         feelRuntime.burstTimer = feelRuntime.burstMax;
+        modulateHitAudioPitch(profile.pitchMult);
 
         if (typeof fx.duration === 'number' && fx.duration > CFG.ult.blackoutDuration) {
           fx.duration = CFG.ult.blackoutDuration;
@@ -13650,7 +13790,7 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   }
 
   function wrapGlobalFunctions() {
-    if (typeof window.mapPlayerFrame === 'function' && !window.mapPlayerFrame.__feelWrapped) {
+    if (typeof window.mapPlayerFrame === 'function' && !window.mapPlayerFrame.__feel3Wrapped) {
       const origMap = window.mapPlayerFrame;
       const wrappedMap = function (p, ...rest) {
         alignSlamToGround(p);
@@ -13671,11 +13811,12 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
         }
         return res;
       };
+      wrappedMap.__feel3Wrapped = true;
       wrappedMap.__feelWrapped = true;
       window.mapPlayerFrame = wrappedMap;
     }
 
-    if (typeof window.drawSprite === 'function' && !window.drawSprite.__feelWrapped) {
+    if (typeof window.drawSprite === 'function' && !window.drawSprite.__feel3Wrapped) {
       const origSprite = window.drawSprite;
       const wrappedSprite = function (ctx, img, sx, sy, sw, sh, dx, dy, dw, dh, ...rest) {
         let outSx = sx;
@@ -13714,11 +13855,12 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
         drawUltFlashOverlay(ctx, ctx && ctx.canvas);
         return resSprite;
       };
+      wrappedSprite.__feel3Wrapped = true;
       wrappedSprite.__feelWrapped = true;
       window.drawSprite = wrappedSprite;
     }
 
-    if (typeof window.drawPlayer === 'function' && !window.drawPlayer.__feelWrapped) {
+    if (typeof window.drawPlayer === 'function' && !window.drawPlayer.__feel3Wrapped) {
       const origPlayer = window.drawPlayer;
       const wrappedPlayer = function (ctx, player, ...rest) {
         alignSlamToGround(player);
@@ -13754,6 +13896,7 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
           drawUltFlashOverlay(ctx, ctx && ctx.canvas);
         }
       };
+      wrappedPlayer.__feel3Wrapped = true;
       wrappedPlayer.__feelWrapped = true;
       window.drawPlayer = wrappedPlayer;
     }
@@ -13766,8 +13909,10 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   }
   window.addEventListener('load', wrapGlobalFunctions, { once: true });
 
-  window.patchFeel = {
+  window.patchFeel3 = {
+    version: 'patch-feel3',
     config: CFG,
+    getWeaponProfile,
     computeSquash,
     alignSlamToGround,
     remapAttackFrame,
@@ -13776,6 +13921,7 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     normalizeModel39Metrics,
     rewrap: wrapGlobalFunctions
   };
+  window.patchFeel = window.patchFeel3;
 })();
 
 boot();
