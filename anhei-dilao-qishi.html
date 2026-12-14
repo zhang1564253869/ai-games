@@ -13134,12 +13134,13 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   };
 })();
 
-/* patch-feel7.js */
+/* patch-feel8.js */
 (function () {
   'use strict';
 
   if (typeof window === 'undefined') return;
-  if (window.__PATCH_FEEL6_INSTALLED__) return;
+  if (window.__PATCH_FEEL7_INSTALLED__) return;
+  window.__PATCH_FEEL7_INSTALLED__ = true;
   window.__PATCH_FEEL6_INSTALLED__ = true;
   window.__PATCH_FEEL5_INSTALLED__ = true;
   window.__PATCH_FEEL4_INSTALLED__ = true;
@@ -13250,6 +13251,31 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     return a + (b - a) * t;
   }
 
+  function resolveClosureRef(name) {
+    try {
+      const fn = new Function(`return typeof ${name} !== "undefined" ? ${name} : undefined;`);
+      return fn();
+    } catch (_) {
+      return undefined;
+    }
+  }
+
+  function assignClosureRef(name, val) {
+    try {
+      const fn = new Function('val', `if (typeof ${name} !== "undefined") { ${name} = val; return true; } return false;`);
+      return fn(val);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function resolveSymbol(name) {
+    const closureVal = resolveClosureRef(name);
+    if (closureVal !== undefined) return closureVal;
+    if (typeof window !== 'undefined' && name in window) return window[name];
+    return undefined;
+  }
+
   function resolveWeaponTier(st, player) {
     const raw =
       (player && (player.weapon || player.weaponType || player.weaponId || player.equipWeapon || player.currentWeapon)) ||
@@ -13309,7 +13335,12 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
 
   function patchEngineWeapons() {
     if (typeof window === 'undefined') return;
-    const engines = [window.Engine, window.engine, window.GameEngine, window.gameEngine];
+    const engines = [
+      resolveSymbol('Engine'),
+      resolveSymbol('engine'),
+      resolveSymbol('GameEngine'),
+      resolveSymbol('gameEngine')
+    ];
     for (let i = 0; i < engines.length; i++) {
       const eng = engines[i];
       if (!eng || typeof eng !== 'object' || !eng.WEAPONS || typeof eng.WEAPONS !== 'object') continue;
@@ -13327,7 +13358,8 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
           : 'sword';
         const cfgW = CFG.weapons[tier];
 
-        if (!entry.__feel6Patched) {
+        if (!entry.__feel7Patched) {
+          entry.__feel7Patched = true;
           entry.__feel6Patched = true;
           const mult = cfgW.lightDurationMult;
           const heavyMult = cfgW.heavyDurationMult;
@@ -13388,8 +13420,13 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
 
   function modulateHitAudioPitch(pitchMult) {
     if (typeof window === 'undefined') return;
-    const w = window;
-    const targets = [w.sound, w.audio, w.sfx, w.AudioEngine, w.soundManager];
+    const targets = [
+      resolveSymbol('sound'),
+      resolveSymbol('audio'),
+      resolveSymbol('sfx'),
+      resolveSymbol('AudioEngine'),
+      resolveSymbol('soundManager')
+    ];
     for (let i = 0; i < targets.length; i++) {
       const t = targets[i];
       if (!t || typeof t !== 'object') continue;
@@ -13470,8 +13507,9 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
       const v = candidates[i];
       if (typeof v === 'number' && isFinite(v)) return v;
     }
-    if (typeof window !== 'undefined') {
-      const g = window.groundY ?? window.FLOOR_Y ?? window.floorY ?? window.stageGroundY;
+    const groundRefs = ['groundY', 'FLOOR_Y', 'floorY', 'stageGroundY'];
+    for (let i = 0; i < groundRefs.length; i++) {
+      const g = resolveSymbol(groundRefs[i]);
       if (typeof g === 'number' && isFinite(g)) return g;
     }
     return null;
@@ -13688,16 +13726,16 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     const profile = getWeaponProfile(st, player);
 
     if (!inAttack) {
-      player.__feel6InAttack = false;
-      player.__feel6AttackPhase = null;
-      player.__feel6RecoveryLocked = false;
+      player.__feel7InAttack = false;
+      player.__feel7AttackPhase = null;
+      player.__feel7RecoveryLocked = false;
       return;
     }
 
-    if (!player.__feel6InAttack) {
-      player.__feel6InAttack = true;
-      player.__feel6AttackPhase = 'windup';
-      player.__feel6RecoveryLocked = false;
+    if (!player.__feel7InAttack) {
+      player.__feel7InAttack = true;
+      player.__feel7AttackPhase = 'windup';
+      player.__feel7RecoveryLocked = false;
     }
 
     const step = clamp(typeof dt === 'number' && isFinite(dt) ? dt : 1 / 60, 0, 0.1);
@@ -13720,11 +13758,11 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
 
     if (prog !== null) {
       if (prog < windupEnd) {
-        player.__feel6AttackPhase = 'windup';
+        player.__feel7AttackPhase = 'windup';
       } else if (prog < recStart) {
-        player.__feel6AttackPhase = 'active';
+        player.__feel7AttackPhase = 'active';
       } else {
-        player.__feel6AttackPhase = 'recovery';
+        player.__feel7AttackPhase = 'recovery';
       }
     } else {
       const frameHint =
@@ -13741,22 +13779,22 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
           : 5;
       if (frameHint !== null) {
         const fProg = clamp(frameHint / maxHint, 0, 1);
-        player.__feel6AttackPhase =
+        player.__feel7AttackPhase =
           fProg < windupEnd ? 'windup' : fProg < recStart ? 'active' : 'recovery';
       }
     }
 
     // 重锤前摇占比提高到55%，后摇拉长不可取消
     if (profile.tier === 'hammer') {
-      if (player.__feel6AttackPhase === 'windup') {
+      if (player.__feel7AttackPhase === 'windup') {
         if (typeof player.attackSpeed === 'number') {
           player.attackSpeed = clamp(player.attackSpeed * (0.42 / Math.max(0.25, profile.windupRatio)), 0.25, 2.0);
         }
         if (typeof player.vx === 'number' && Math.abs(player.vx) > 0.2) {
           player.vx *= 0.65;
         }
-      } else if (player.__feel6AttackPhase === 'recovery') {
-        player.__feel6RecoveryLocked = true;
+      } else if (player.__feel7AttackPhase === 'recovery') {
+        player.__feel7RecoveryLocked = true;
         if (profile.recoveryUncancellable) {
           player.canCancel = false;
           player.cancellable = false;
@@ -13773,8 +13811,8 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
           }
         }
       }
-    } else if (player.__feel6RecoveryLocked && !profile.recoveryUncancellable) {
-      player.__feel6RecoveryLocked = false;
+    } else if (player.__feel7RecoveryLocked && !profile.recoveryUncancellable) {
+      player.__feel7RecoveryLocked = false;
     }
   }
 
@@ -13796,22 +13834,24 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   };
 
   function getV51State() {
-    if (typeof v51State !== 'undefined' && v51State) return v51State;
-    const w = window;
-    if (w.v51State) return w.v51State;
-    if (w.__v51State) return w.__v51State;
-    if (w.patchV51 && w.patchV51.state) return w.patchV51.state;
+    const direct = resolveClosureRef('v51State');
+    if (direct) return direct;
+    const alt = resolveClosureRef('__v51State');
+    if (alt) return alt;
+    const patchV51 = resolveSymbol('patchV51');
+    if (patchV51 && patchV51.state) return patchV51.state;
     return null;
   }
 
   function captureInputBuffer(st) {
     if (!CFG.skillHit.preserveInputBuffer) return;
-    const w = window;
+    const closureBuf = resolveClosureRef('inputBuffer');
+    const closureAltBuf = resolveClosureRef('bufferedInputs');
     const buf =
       (st && Array.isArray(st.inputBuffer) && st.inputBuffer.slice()) ||
       (st && Array.isArray(st.bufferedInputs) && st.bufferedInputs.slice()) ||
-      (Array.isArray(w.inputBuffer) && w.inputBuffer.slice()) ||
-      (Array.isArray(w.bufferedInputs) && w.bufferedInputs.slice()) ||
+      (Array.isArray(closureBuf) && closureBuf.slice()) ||
+      (Array.isArray(closureAltBuf) && closureAltBuf.slice()) ||
       null;
     if (buf && buf.length > 0) {
       feelRuntime.preservedInputBuffer = { targetState: st, items: buf };
@@ -13821,7 +13861,6 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   function restoreInputBuffer(st) {
     if (!CFG.skillHit.preserveInputBuffer || !feelRuntime.preservedInputBuffer) return;
     const rec = feelRuntime.preservedInputBuffer;
-    const w = window;
     const target = st || rec.targetState;
     if (target) {
       if (Array.isArray(target.inputBuffer) && target.inputBuffer.length === 0) {
@@ -13833,8 +13872,9 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
         target.bufferedInputs.push(...rec.items);
       }
     }
-    if (Array.isArray(w.inputBuffer) && w.inputBuffer.length === 0) {
-      w.inputBuffer.push(...rec.items);
+    const closureBuf = resolveClosureRef('inputBuffer');
+    if (Array.isArray(closureBuf) && closureBuf.length === 0) {
+      closureBuf.push(...rec.items);
     }
   }
 
@@ -14126,12 +14166,37 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     return null;
   }
 
+  function wrapClosureOrGlobalFunction(fnName, createWrapper) {
+    const closureFn = resolveClosureRef(fnName);
+    if (typeof closureFn === 'function' && !closureFn.__feel7Wrapped) {
+      const wrappedClosure = createWrapper(closureFn);
+      wrappedClosure.__feel7Wrapped = true;
+      wrappedClosure.__feel6Wrapped = true;
+      wrappedClosure.__feel5Wrapped = true;
+      wrappedClosure.__feel4Wrapped = true;
+      wrappedClosure.__feel3Wrapped = true;
+      wrappedClosure.__feelWrapped = true;
+      assignClosureRef(fnName, wrappedClosure);
+    }
+
+    if (typeof window[fnName] === 'function' && !window[fnName].__feel7Wrapped) {
+      const origWinFn = window[fnName];
+      const wrappedWin = origWinFn === closureFn ? resolveClosureRef(fnName) || createWrapper(origWinFn) : createWrapper(origWinFn);
+      wrappedWin.__feel7Wrapped = true;
+      wrappedWin.__feel6Wrapped = true;
+      wrappedWin.__feel5Wrapped = true;
+      wrappedWin.__feel4Wrapped = true;
+      wrappedWin.__feel3Wrapped = true;
+      wrappedWin.__feelWrapped = true;
+      window[fnName] = wrappedWin;
+    }
+  }
+
   function wrapGlobalFunctions() {
     patchEngineWeapons();
 
-    if (typeof window.updatePlayer === 'function' && !window.updatePlayer.__feel6Wrapped) {
-      const origUpdatePlayer = window.updatePlayer;
-      const wrappedUpdatePlayer = function (player, dt, ...rest) {
+    wrapClosureOrGlobalFunction('updatePlayer', function (origUpdatePlayer) {
+      return function (player, dt, ...rest) {
         patchEngineWeapons();
         const step = typeof dt === 'number' && isFinite(dt) ? dt : 1 / 60;
         if (player && typeof player === 'object') {
@@ -14146,13 +14211,10 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
         }
         return res;
       };
-      wrappedUpdatePlayer.__feel6Wrapped = true;
-      window.updatePlayer = wrappedUpdatePlayer;
-    }
+    });
 
-    if (typeof window.mapPlayerFrame === 'function' && !window.mapPlayerFrame.__feel6Wrapped) {
-      const origMap = window.mapPlayerFrame;
-      const wrappedMap = function (p, ...rest) {
+    wrapClosureOrGlobalFunction('mapPlayerFrame', function (origMap) {
+      return function (p, ...rest) {
         alignSlamToGround(p);
         const res = origMap.apply(this, [p, ...rest]);
         if (typeof res === 'number') {
@@ -14172,17 +14234,10 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
         }
         return res;
       };
-      wrappedMap.__feel6Wrapped = true;
-      wrappedMap.__feel5Wrapped = true;
-      wrappedMap.__feel4Wrapped = true;
-      wrappedMap.__feel3Wrapped = true;
-      wrappedMap.__feelWrapped = true;
-      window.mapPlayerFrame = wrappedMap;
-    }
+    });
 
-    if (typeof window.drawSprite === 'function' && !window.drawSprite.__feel6Wrapped) {
-      const origSprite = window.drawSprite;
-      const wrappedSprite = function (ctx, img, sx, sy, sw, sh, dx, dy, dw, dh, ...rest) {
+    wrapClosureOrGlobalFunction('drawSprite', function (origSprite) {
+      return function (ctx, img, sx, sy, sw, sh, dx, dy, dw, dh, ...rest) {
         let outSx = sx;
         let outSy = sy;
         let outSw = sw;
@@ -14219,17 +14274,10 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
         drawUltFlashOverlay(ctx, ctx && ctx.canvas);
         return resSprite;
       };
-      wrappedSprite.__feel6Wrapped = true;
-      wrappedSprite.__feel5Wrapped = true;
-      wrappedSprite.__feel4Wrapped = true;
-      wrappedSprite.__feel3Wrapped = true;
-      wrappedSprite.__feelWrapped = true;
-      window.drawSprite = wrappedSprite;
-    }
+    });
 
-    if (typeof window.drawPlayer === 'function' && !window.drawPlayer.__feel6Wrapped) {
-      const origPlayer = window.drawPlayer;
-      const wrappedPlayer = function (ctx, player, ...rest) {
+    wrapClosureOrGlobalFunction('drawPlayer', function (origPlayer) {
+      return function (ctx, player, ...rest) {
         alignSlamToGround(player);
         updateUltFeel(1 / 60, player);
         const shaken = applyScreenShakeToCtx(ctx);
@@ -14268,13 +14316,7 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
           drawUltFlashOverlay(ctx, ctx && ctx.canvas);
         }
       };
-      wrappedPlayer.__feel6Wrapped = true;
-      wrappedPlayer.__feel5Wrapped = true;
-      wrappedPlayer.__feel4Wrapped = true;
-      wrappedPlayer.__feel3Wrapped = true;
-      wrappedPlayer.__feelWrapped = true;
-      window.drawPlayer = wrappedPlayer;
-    }
+    });
   }
 
   wrapGlobalFunctions();
@@ -14284,8 +14326,8 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   }
   window.addEventListener('load', wrapGlobalFunctions, { once: true });
 
-  window.patchFeel6 = {
-    version: 'patch-feel6',
+  const feelApi = {
+    version: 'patch-feel7',
     config: CFG,
     getWeaponProfile,
     patchEngineWeapons,
@@ -14298,10 +14340,20 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
     normalizeModel39Metrics,
     rewrap: wrapGlobalFunctions
   };
-  window.patchFeel5 = window.patchFeel6;
-  window.patchFeel4 = window.patchFeel6;
-  window.patchFeel3 = window.patchFeel6;
-  window.patchFeel = window.patchFeel6;
+
+  assignClosureRef('patchFeel7', feelApi);
+  assignClosureRef('patchFeel6', feelApi);
+  assignClosureRef('patchFeel5', feelApi);
+  assignClosureRef('patchFeel4', feelApi);
+  assignClosureRef('patchFeel3', feelApi);
+  assignClosureRef('patchFeel', feelApi);
+
+  window.patchFeel7 = feelApi;
+  window.patchFeel6 = feelApi;
+  window.patchFeel5 = feelApi;
+  window.patchFeel4 = feelApi;
+  window.patchFeel3 = feelApi;
+  window.patchFeel = feelApi;
 })();
 
 boot();
