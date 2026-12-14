@@ -13411,6 +13411,193 @@ window.__MODEL_SHEETS={"knight_idle": {"src": "data:image/png;base64,iVBORw0KGgo
   target.injectIntoMainIIFE = injectIntoMainIIFE;
 })();
 
+/* patch-ult.js */
+(function () {
+  const ULT_DURATION = 0.45;
+  const ULT_HITSTOP_MIN = 0.35;
+  const REF_W = 844;
+  const REF_H = 390;
+
+  let ultFx = null;
+  let lastPlayerRef = null;
+  let prevEnergy = 0;
+  let prevState = "";
+
+  function isUltTriggered(p, events) {
+    if (!p) return false;
+    const stateNow = String(p.state || "");
+    const energyNow = Number(p.energy ?? 0);
+
+    if (Array.isArray(events)) {
+      for (let i = 0; i < events.length; i++) {
+        const ev = events[i];
+        if (!ev) continue;
+        if (typeof ev === "string") {
+          if (/ult|special|super|finisher/i.test(ev)) return true;
+        } else if (typeof ev === "object") {
+          const t = String(ev.type || ev.kind || ev.name || "");
+          if (/ult|special|super|finisher/i.test(t) || ev.isUlt || ev.special) {
+            return true;
+          }
+        }
+      }
+    }
+
+    const enteredSpecial = stateNow === "special" && prevState !== "special";
+    const energyDischarged = prevEnergy >= 100 && energyNow <= 0;
+    if (enteredSpecial && (energyDischarged || energyNow < prevEnergy)) {
+      return true;
+    }
+    if (energyDischarged && stateNow === "special") {
+      return true;
+    }
+    return false;
+  }
+
+  function startUltFx(p, dt) {
+    const stepDt = Math.max(0, Number(dt) || 0);
+    ultFx = {
+      timer: ULT_DURATION,
+      duration: ULT_DURATION,
+      flashFrames: 1,
+      title: String(p.ultName || p.specialName || p.skillName || "SPECIAL ART").toUpperCase(),
+      anchorX: Number(p.x) || 0,
+      anchorY: Number(p.y) || 0,
+    };
+    if (typeof hitstopT === "number") {
+      hitstopT = Math.max(hitstopT, ULT_HITSTOP_MIN);
+    } else if (p && typeof p.hitstopT === "number") {
+      p.hitstopT = Math.max(p.hitstopT, ULT_HITSTOP_MIN);
+    }
+    if (stepDt > 0) {
+      ultFx.timer = Math.max(0, ultFx.timer - stepDt);
+    }
+  }
+
+  function tickUltFx(dt) {
+    if (!ultFx) return;
+    const stepDt = Math.max(0, Number(dt) || 0);
+    ultFx.timer -= stepDt;
+    if (ultFx.timer <= 0) {
+      ultFx = null;
+    }
+  }
+
+  const origUpdatePlayer = Engine.updatePlayer.bind(Engine);
+  Engine.updatePlayer = function (p, input, dt, world) {
+    if (p) {
+      if (p !== lastPlayerRef) {
+        lastPlayerRef = p;
+        prevEnergy = Number(p.energy ?? 0);
+        prevState = String(p.state || "");
+      }
+    }
+
+    const events = origUpdatePlayer(p, input, dt, world);
+
+    if (p) {
+      if (isUltTriggered(p, events)) {
+        startUltFx(p, dt);
+      } else {
+        tickUltFx(dt);
+      }
+      prevEnergy = Number(p.energy ?? 0);
+      prevState = String(p.state || "");
+    } else {
+      tickUltFx(dt);
+    }
+
+    return events;
+  };
+
+  function drawUltOverlay(sx, sy) {
+    if (!ultFx || !ctx) return;
+
+    const w = (canvas && canvas.width) || REF_W;
+    const h = (canvas && canvas.height) || REF_H;
+    const progress = 1 - Math.max(0, ultFx.timer) / ultFx.duration;
+    const fadeIn = Math.min(1, progress / 0.15);
+    const fadeOut = ultFx.timer < 0.08 ? Math.max(0, ultFx.timer / 0.08) : 1;
+    const alpha = fadeIn * fadeOut;
+
+    ctx.save();
+
+    // 镜头绕玩家拉进 scale 1.25（在玩家屏幕坐标 (sx, sy) 处缩放）
+    if (typeof sx === "number" && typeof sy === "number") {
+      const scale = 1 + 0.25 * alpha;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(scale, scale);
+      ctx.translate(-sx, -sy);
+      ctx.restore();
+    }
+
+    // 全屏暗化
+    ctx.fillStyle = `rgba(6, 8, 16, ${(0.52 * alpha).toFixed(3)})`;
+    ctx.fillRect(0, 0, w, h);
+
+    // 画面上下黑边
+    const barH = Math.round(h * 0.14 * alpha);
+    if (barH > 0) {
+      ctx.fillStyle = "#050508";
+      ctx.fillRect(0, 0, w, barH);
+      ctx.fillRect(0, h - barH, w, barH);
+    }
+
+    // 大招名大字像素风居中
+    if (alpha > 0.02) {
+      const pxSize = Math.max(24, Math.round((h / REF_H) * 44));
+      const cx = Math.round(w * 0.5);
+      const cy = Math.round(h * 0.5);
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `900 ${pxSize}px "Courier New", monospace`;
+
+      const step = Math.max(2, Math.round(pxSize / 12));
+      ctx.fillStyle = `rgba(0, 0, 0, ${(0.9 * alpha).toFixed(3)})`;
+      for (let ox = -step * 2; ox <= step * 2; ox += step) {
+        for (let oy = -step * 2; oy <= step * 2; oy += step) {
+          if (ox === 0 && oy === 0) continue;
+          ctx.fillText(ultFx.title, cx + ox, cy + oy);
+        }
+      }
+
+      ctx.fillStyle = `rgba(255, 224, 72, ${alpha.toFixed(3)})`;
+      ctx.fillText(ultFx.title, cx, cy);
+      ctx.restore();
+    }
+
+    // 闪白一帧
+    if (ultFx.flashFrames > 0) {
+      ultFx.flashFrames -= 1;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    ctx.restore();
+  }
+
+  const origDrawPlayer = drawPlayer;
+  drawPlayer = function (sx, sy) {
+    if (ultFx && ctx && typeof sx === "number" && typeof sy === "number") {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(1.25, 1.25);
+      ctx.translate(-sx, -sy);
+      const res = origDrawPlayer.apply(this, arguments);
+      ctx.restore();
+      drawUltOverlay(sx, sy);
+      return res;
+    }
+    const res = origDrawPlayer.apply(this, arguments);
+    drawUltOverlay(sx, sy);
+    return res;
+  };
+})();
+
 boot();
 
 })();
